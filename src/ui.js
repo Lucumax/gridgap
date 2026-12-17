@@ -301,7 +301,7 @@
           })()
           : '<p>Transmission billed over the term: ' + n($$(s1.transmission.billed), 'billed') + ', against a floor of ' + n($$(s1.transmission.floor), 'floorT') + '.</p>') +
         (G.cmp(up.value, G.q(0)) > 0
-          ? '<p>The summer ratchet keeps ' + n($$(up.value), 'ratchet') + ' of demand charges billed in ' + up.first + ' to ' + up.last + ' (' + up.days + ' days; generation ' + n($$(up.generation), ['rch', 'rG', 'pro'], { deps: DEMAND }) + ', transmission ' + n($$(up.transmission), ['rch', 'rT', 'pro'], { deps: DEMAND }) + '). It is in the billed total, so it reduces the revenue difference by that amount.</p>'
+          ? '<p>The summer ratchet keeps ' + n($$(up.value), 'ratchet') + ' of demand charges billed in ' + up.first + ' to ' + up.last + ' (' + up.days + ' days; generation ' + n($$(up.generation), ['rch', 'rG', 'pro'], { deps: [F_RG, F_MG] }) + ', transmission ' + n($$(up.transmission), ['rch', 'rT', 'pro'], { deps: [F_RT, F_MT] }) + '). It is in the billed total, so it reduces the revenue difference by that amount.</p>'
           : '<p>The summer ratchet does not lift any bill above the higher of measured demand and the floor in this scenario.</p>');
     } else {
       c2 += '<p>' + esc(r.refusals.S1 || 'Not computed.') + '</p>';
