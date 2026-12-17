@@ -90,3 +90,9 @@ Verdict: **FAIL** (1 new major). Codex confirmed 09, 18 and 15 closed in a DOM h
 | ID | Sev. | Finding (summary) | Resolution |
 |---|---|---|---|
 | 19 | Major | The two ratchet component tooltips each declared all four demand inputs, so a generation-minimum edit warned on the transmission component and a transmission-rate edit warned on the generation component. | Fixed: the generation component depends on the generation rate and minimum; the transmission component on the transmission rate and minimum; the combined uplift keeps all four. Checked in a DOM harness for each case. |
+
+## 7. Codex review gate, round 6 (17 Dec 2026, final confirmation)
+
+Verdict: **PASS**. Finding 19 closed (reproduced in a DOM harness); 37 tests passed; no new blockers or majors.
+
+Gate status: every blocker and major from rounds 1-5 is fixed and confirmed closed by Codex. One minor is recorded and not changed (round 3, item 11: the form's bounds are stricter than the engine's for some direct calls). The six Codex reports are kept outside this repository, next to the build prompt, in `repo organization/audit-2026-12-17/overnight/gridgap-codex-reviews/`.
