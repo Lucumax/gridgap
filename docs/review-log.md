@@ -57,3 +57,18 @@ Verdict: **FAIL** (3 blockers, 4 majors, 5 minors). Codex confirmed round-1 find
 | 13 | Minor | Collateral and further-reduction summaries omitted conditions. | Fixed in the data note, README and `docs/sources.md`. |
 | 14 | Minor | Uplift components uncited; README coverage claims too broad; refused JSON results omitted the residual label. | Fixed: both components link to their pages; README states exactly what links where and that exact reproduction needs the evidence JSON; refused results carry `UNDETERMINED`. Test added. |
 | 15 | Minor | The exemption worked on whole lines; encoded em dashes were missed. | Fixed: only real declarations inside CSS rule bodies are blanked, character for character; prose after a style element, CSS strings and HTML em-dash entities are caught. Six self-tests added. |
+
+## 4. Codex review gate, round 3 (17 Dec 2026, confirmation)
+
+Verdict: **FAIL** (1 new blocker, 4 majors, 3 minors). Codex confirmed 05, 06, 08, 10 and 13 closed, both changed filed values (minimum contract exit fee, p. 8; continued eligibility, p. 165) correct, and 37 tests passing.
+
+| ID | Sev. | Finding (summary) | Resolution |
+|---|---|---|---|
+| 16 | Blocker | The new percentage formatter could show a nonzero value (0.0004%, or an S1 setting of 0.04%) as 0%. | Fixed: percentages are shown with up to 6 decimals and a nonzero value never displays as 0%. Used for every percentage label (minimums, utilization). Checked in a DOM harness (0.04% shows as 0.04%). |
+| 01 | Major | A collateral-only edit made the demand-rate tooltips and the rates limit line claim a rate edit. | Fixed: each tooltip warns only when an input it cites was edited (a cite-to-field map); the limits line separates edited rates from other edited filed values. Checked: a collateral edit warns on collateral figures only. |
+| 07 | Major | The page introduction still said the displayed floor came from the filed sheets during an edited run. | Fixed: it now says that with the filed values (the default) the floor is from the accepted sheets, and that the cards show the active run named above. |
+| 09 | Major | Editing while Print waited for a hash could open a preview with a pending hash, or a blank exhibit after an invalid edit. | Fixed: Print re-validates and prints only if the snapshot it waited for is still current and hashed; otherwise it shows a message asking to press Print again; an invalid edit blocks printing with the input error. Checked in a DOM harness. |
+| 17 | Major | Overlapping Print and Download invalidated each other's render. | Fixed: renders are keyed to a form revision; Print and Download re-render only if the form changed, so overlapping actions share one render and one hash. Checked: two prints and one download, overlapping, all completed with no error. |
+| 11 | Minor | Bounds differ across the form and direct engine calls. | Recorded: the form is stricter than the engine on some bounds (rates, collateral); every value the engine accepts is computed exactly. Not changed. |
+| 14 | Minor | The page metadata said every number links to its tariff page. | Fixed: it now says dollar figures link to the pages they rest on. |
+| 15 | Minor | A CSS string containing a semicolon could still evade the scan. | Fixed: CSS strings are matched first and left unchanged, so a declaration can never start inside one. Self-test added. |

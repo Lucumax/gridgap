@@ -30,6 +30,8 @@
     ciac: [N, 2, 'PUR-2026-00131: proposed 100 MW threshold and 14-year, 85% transmission revenue credit'],
     due: [N, 8, 'PUR-2026-00131 Ordering Paragraph 8: comments due 12 Jan 2027']
   };
+  // Which input each cite stands for, so edited-run warnings appear only where they apply.
+  var CITE_FIELD = { rT: 'rate.transmission_demand_usd_per_kw_30d', rG: 'rate.onpeak_generation_usd_per_kw_30d', minT: 'min_pct.transmission', minG: 'min_pct.generation', coll: 'collateral_usd_per_mva' };
   var SETS = {
     floorT: ['rT', 'minT', 'pro', 'term'],
     fullT: ['rT', 'pro', 'term'],
@@ -59,14 +61,26 @@
     }).join('; ') + '</span>';
   }
   function titleOf(keys) {
-    var pre = state.edited && state.edited.length ? 'Computed with USER-EDITED inputs; the linked page holds the filed value, not the one used.\n' : '';
+    var hit = keys.some(function (k) { return CITE_FIELD[k] && state.edited && state.edited.indexOf(CITE_FIELD[k]) >= 0; });
+    var pre = hit ? 'Computed with a USER-EDITED value for this page; the linked page holds the filed value, not the one used.\n' : '';
     return pre + keys.map(function (k) { var c = CITE[k]; return ABBR[c[0]] + ' p. ' + c[1] + ': ' + c[2]; }).join('\n');
   }
-  function fmtPct(r) { return (Math.round(G.toNum(r) * 100000) / 1000) + '%'; }
+  /** Percentage with up to 6 decimals, never rounded to 0% for a nonzero value. */
+  function fmtPct(r) {
+    var v = G.toNum(G.mul(G.dec(r), G.q(100)));
+    var s = v.toFixed(6).replace(/\.?0+$/, '');
+    if (s === '0' && v !== 0) s = v.toPrecision(3);
+    return s + '%';
+  }
   /** Limits text for the active run: the constant-rates line says so when rates are edited. */
   function limitsFor() {
     return G.LIMITS.map(function (l) {
-      if (/^Rates held constant/.test(l) && state.edited && state.edited.length) return 'Rates held constant at the values entered. USER-EDITED: one or more differ from the filed 1 Jan 2027 values (' + state.edited.join(', ') + ').';
+      var ed = state.edited || [];
+      var rates = ed.filter(function (k) { return /^rate\./.test(k); }), other = ed.filter(function (k) { return !/^rate\./.test(k); });
+      if (/^Rates held constant/.test(l) && (rates.length || other.length)) {
+        return (rates.length ? 'Rates held constant at the values entered. USER-EDITED rates differ from the filed 1 Jan 2027 values: ' + rates.join(', ') + '.' : l) +
+          (other.length ? ' USER-EDITED filed values other than rates: ' + other.join(', ') + '.' : '');
+      }
       return l;
     });
   }
@@ -74,7 +88,7 @@
   function activeRun(r) {
     var s = r.settings, p = r.params;
     var c1 = p.ramp.length ? G.mul(p.C, p.ramp[0]) : p.C;
-    var parts = ['S1 measured demand ' + (Math.round(G.toNum(G.dec(s.u)) * 1000) / 10) + '% of month-1 contracted demand (' + kw(G.mul(G.dec(s.u), c1)) + ' kW) from month ' + s.mu];
+    var parts = ['S1 measured demand ' + fmtPct(s.u) + ' of month-1 contracted demand (' + kw(G.mul(G.dec(s.u), c1)) + ' kW) from month ' + s.mu];
     if (s.reductionEnabled) parts.push('S1b 20% reduction notice in month ' + s.noticeMonth);
     parts.push('S2 service ends after month ' + s.mx);
     parts.push('credit preset ' + s.preset);
@@ -199,6 +213,7 @@
 
   // ---------------------------------------------------------------- render
   function render() {
+    state.renderedRev = state.formRev;
     var err = $('banner-error');
     var form;
     var edited = editedFiled();
@@ -262,7 +277,7 @@
 
     // 2. underutilization
     var s0 = r.summaries.S0, s1 = r.summaries.S1, run1 = r.runs.S1;
-    var uPct = Math.round(G.toNum(G.dec(s.u)) * 1000) / 10;
+    var uPct = fmtPct(s.u).replace('%', '');
     var c2 = '<article class="card"><h3>2. At ' + uPct + '% of ' + (ramped ? 'month-1 ' : '') + 'contracted demand from month ' + s.mu + '</h3>';
     if (s1) {
       var binds = run1.rows.filter(function (row) { return row.m >= s.mu; }).every(function (row) { return G.cmp(row.BT, G.mul(p.minT, row.C)) === 0; });
@@ -342,7 +357,7 @@
     var s = r.settings;
     if (sc.kind === 'S0') return 'measured demand = contracted demand every month';
     if (sc.kind === 'S2') return 'full load through month ' + s.mx + ', then service ends';
-    var base = 'measured ' + Math.round(G.toNum(G.dec(s.u)) * 1000) / 10 + '% of month-1 contracted demand from month ' + s.mu;
+    var base = 'measured ' + fmtPct(s.u) + ' of month-1 contracted demand from month ' + s.mu;
     if (sc.reduction && sc.reduction.enabled) return base + '; 20% reduction notice in month ' + sc.reduction.noticeMonth + ', effective month ' + (sc.reduction.noticeMonth + r.params.noticeMonths);
     return base;
   }
@@ -480,8 +495,7 @@
    * so print and download always use one validated snapshot with its own hash.
    */
   function flush() {
-    clearTimeout(timer); timer = null;
-    render();
+    if (timer || state.renderedRev !== state.formRev) { clearTimeout(timer); timer = null; render(); }
     if (!state.result) return Promise.reject(new Error('Fix the inputs first: ' + $('banner-error').textContent));
     var snap = state.snapshot;
     return state.hashPromise.then(function (hash) {
@@ -514,7 +528,7 @@
 
   // ---------------------------------------------------------------- wire up
   var timer = null;
-  function schedule() { clearTimeout(timer); timer = setTimeout(function () { timer = null; render(); }, 120); }
+  function schedule() { state.formRev = (state.formRev || 0) + 1; clearTimeout(timer); timer = setTimeout(function () { timer = null; render(); }, 120); }
   /** Browser print (Ctrl+P): apply any pending edit synchronously; the hash may still be computing. */
   function onNativePrint() {
     if (timer) { clearTimeout(timer); timer = null; render(); }
@@ -528,9 +542,12 @@
     $('form').addEventListener('input', schedule);
     $('form').addEventListener('change', schedule);
     $('sel-month-sc').addEventListener('change', renderMonthly);
-    $('btn-reset').addEventListener('click', function () { fillForm(); render(); });
+    $('btn-reset').addEventListener('click', function () { fillForm(); state.formRev = (state.formRev || 0) + 1; render(); });
     $('btn-print').addEventListener('click', function () {
-      flush().then(function () { renderExhibit(); window.print(); })
+      flush().then(function (got) {
+        if (state.renderId !== got.snap.id || !state.result || state.hash !== got.hash) throw new Error('inputs changed while the hash was computing; press Print exhibit again.');
+        renderExhibit(); window.print();
+      })
         .catch(function (e) { showError('Cannot print the exhibit: ' + e.message); });
     });
     $('btn-download').addEventListener('click', download);

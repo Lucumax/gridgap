@@ -32,12 +32,13 @@ const BANNED = [
 // declaration value may not contain quotes, so a CSS string such as content: "a gap: b"
 // is still scanned. Exempted text is blanked character for character, so line numbers
 // and the rest of each line (including prose after </style>) are still checked.
-const CSS_DECL = /(^|[;{\s])((?:row-|column-)?gap\s*:\s*[^;}"'\n]*)(?=[;}])/gi;
+// Strings are matched first and returned unchanged, so a declaration can never start inside one.
+const CSS_DECL = /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(^|[;{\s])((?:row-|column-)?gap\s*:\s*[^;}"'\n]*)(?=[;}])/gi;
 const blank = (str) => str.replace(/[^\n]/g, ' ');
 
 function stripCssDeclarations(css) {
   // Only inside rule bodies: { ... }
-  return css.replace(/\{[^{}]*\}/g, (body) => body.replace(CSS_DECL, (m, pre, decl) => pre + blank(decl)));
+  return css.replace(/\{[^{}]*\}/g, (body) => body.replace(CSS_DECL, (m, str, pre, decl) => str !== undefined ? str : pre + blank(decl)));
 }
 
 function exemptCss(name, text) {
@@ -87,5 +88,6 @@ test('The scanner catches banned prose, including outside CSS, and exempts only 
   assert.equal(scan('a.html', '<style>.x { gap: 4px; }</style><p>a gap in prose</p>').length, 1, 'prose after </style> on the same line');
   assert.equal(scan('a.css', '.x::after { content: "a gap: b"; }').length, 1, 'a CSS string is not a declaration');
   assert.equal(scan('a.css', 'gap: 4px;').length, 1, 'outside a rule body');
+  assert.ok(scan('a.css', '.x::after { content: "a gap: maybe; b"; gap: 2px; }').length >= 1, 'a CSS string with a semicolon is still scanned');
   assert.equal(scan('a.md', '.x { gap: 4px; }').length, 1, 'only CSS files and style elements are exempt');
 });
