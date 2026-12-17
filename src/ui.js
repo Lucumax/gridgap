@@ -1,0 +1,414 @@
+/* gridgap page controller. Classic script; reads globalThis.GRIDGAP_DATA and globalThis.GridGap. */
+(function () {
+  'use strict';
+  var G = globalThis.GridGap;
+  var FILED = JSON.parse(JSON.stringify(globalThis.GRIDGAP_DATA));
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+
+  var T = 'tariff-261030057', O = 'order-251140150', N = 'notice-PUR-2026-00131';
+  var ABBR = {}; ABBR[T] = 'T'; ABBR[O] = 'O'; ABBR[N] = 'N';
+  // Cite keys: [source, page, what]
+  var CITE = {
+    acc: [T, 1, 'SCC acceptance letter, 14 Oct 2026'],
+    rT: [T, 168, 'GS-5 II.B.3.c: transmission demand $2.310/kW, transmission voltage'],
+    rG: [T, 167, 'GS-5 II.B.1.a.3: on-peak generation demand $7.096/kW, transmission voltage'],
+    minT: [T, 169, 'GS-5 VI.A.3: transmission billing demand at least 85% of contracted demand'],
+    minG: [T, 170, 'GS-5 VI.B.1.c: on-peak generation billing demand at least 60% of contracted demand'],
+    rch: [T, 169, 'GS-5 VI.A.2 and VI.B.1.b: 75% summer ratchet'],
+    pro: [T, 171, 'GS-5 VII: charges multiplied by actual days and divided by 30'],
+    term: [T, 6, 'XXVII.E.1: 14-year initial contract term'],
+    kva: [T, 4, 'XXVII.C: minimums on kVA capacity of the normal facilities'],
+    coll: [T, 4, 'XXVII.D.1: $1.5 million per MVA; 70% exemption for qualifying credit'],
+    rel: [T, 6, 'XXVII.D.6: 1/14 of the requirement released each contract year'],
+    red: [T, 7, 'XXVII.E.3: one-time 20% reduction on 36 months notice; measured-demand constraint'],
+    exit: [T, 8, 'XXVII.E.4: exit fee = remaining minimum charges at rates in effect at termination'],
+    minfee: [T, 8, 'XXVII.E.4, second paragraph: minimum contract exit fee after a 20% reduction'],
+    volt: [T, 169, 'GS-5 IV.A: distribution demand billed only below 69 kV'],
+    fn97: [O, 24, 'Final Order fn. 97: exit-fee ratemaking treatment deferred to future biennial reviews'],
+    ordColl: [O, 25, 'Final Order: collateral $1.5 million/MW'],
+    ciac: [N, 2, 'PUR-2026-00131: proposed 100 MW threshold and 14-year, 85% transmission revenue credit'],
+    due: [N, 8, 'PUR-2026-00131 Ordering Paragraph 8: comments due 12 Jan 2027']
+  };
+  var SETS = {
+    floorT: ['rT', 'minT', 'pro', 'term'],
+    fullT: ['rT', 'pro', 'term'],
+    billed: ['rT', 'rG', 'minT', 'minG', 'rch', 'pro'],
+    diff: ['rT', 'rG', 'minT', 'minG', 'rch', 'pro'],
+    ratchet: ['rch', 'rG', 'pro'],
+    exit: ['exit', 'rT', 'rG', 'minT', 'minG', 'pro'],
+    minfee: ['minfee', 'rT', 'rG', 'minT', 'minG', 'pro'],
+    coll: ['coll', 'rel', 'kva'],
+    unsec: ['exit', 'coll', 'rel'],
+    remT: ['exit', 'rT', 'minT', 'pro'],
+    perMW: ['rT', 'minT', 'pro']
+  };
+
+  function url(key) { var c = CITE[key]; return FILED.sources[c[0]].url + '#page=' + c[1]; }
+  function pageTag(keys) {
+    var seen = {}, groups = {};
+    keys.forEach(function (k) {
+      var c = CITE[k]; var id = c[0] + ':' + c[1];
+      if (seen[id]) return; seen[id] = 1;
+      (groups[c[0]] = groups[c[0]] || []).push(k);
+    });
+    return '<span class="pg">' + Object.keys(groups).map(function (src) {
+      return ABBR[src] + ' ' + groups[src].sort(function (a, b) { return CITE[a][1] - CITE[b][1]; }).map(function (k) {
+        return '<a href="' + esc(url(k)) + '" target="_blank" rel="noopener" title="' + esc(CITE[k][2]) + '">' + CITE[k][1] + '</a>';
+      }).join(',');
+    }).join('; ') + '</span>';
+  }
+  function titleOf(keys) { return keys.map(function (k) { var c = CITE[k]; return ABBR[c[0]] + ' p. ' + c[1] + ': ' + c[2]; }).join('\n'); }
+  /** A number that links to its first filed source, followed by every page it rests on. */
+  function n(text, set, opts) {
+    var keys = typeof set === 'string' ? SETS[set] : set;
+    var a = '<a class="num" href="' + esc(url(keys[0])) + '" target="_blank" rel="noopener" title="' + esc(titleOf(keys)) + '">' + esc(text) + '</a>';
+    return (opts && opts.noTag) ? a : a + pageTag(keys);
+  }
+  var QUESTION_PLAIN = 'Dominion proposes to credit "expected transmission revenues", computed over 14 years at the GS-5 85% transmission minimum, against the connection cost a 100 MW customer would have to contribute (PUR-2026-00131, N p. 2; comments due 12 Jan 2027, N p. 8). Under the accepted GS-5 rates, what is that transmission floor worth in dollars, how does it move if the customer runs at half its contracted load or leaves in year 5, and precisely what remains unknown?';
+  var $$ = function (r) { return G.fmtUSD(r); };
+  var kw = function (r) { return G.fmtKW(r); };
+
+  // ---------------------------------------------------------------- state
+  var state = { data: null, settings: null, result: null, hash: null, generatedAt: null };
+
+  function readForm() {
+    var d = JSON.parse(JSON.stringify(FILED));
+    var f = d.fields;
+    var mw = $('in-mw').value.trim();
+    f.contracted_demand_kw.value = mw === '' ? NaN : Number(G.mul(G.dec(mw), G.q(1000)).n) / Number(G.mul(G.dec(mw), G.q(1000)).d);
+    f.power_factor.value = Number($('in-pf').value);
+    var st = $('in-start').value; f.esa_start_date.value = st ? st + '-01' : '';
+    var ramp = $('in-ramp').value.trim();
+    f.ramp_schedule.value = ramp ? ramp.split(/[,\s]+/).filter(Boolean).map(function (x) { return G.toNum(G.div(G.dec(x), G.q(100))); }) : [];
+    f['rate.transmission_demand_usd_per_kw_30d'].value = Number($('in-pT').value);
+    f['rate.onpeak_generation_usd_per_kw_30d'].value = Number($('in-pG').value);
+    f['min_pct.transmission'].value = G.toNum(G.div(G.dec($('in-minT').value || '0'), G.q(100)));
+    f['min_pct.generation'].value = G.toNum(G.div(G.dec($('in-minG').value || '0'), G.q(100)));
+    f.collateral_usd_per_mva.value = Number($('in-coll').value);
+    f.credit_preset.value = $('in-preset').value;
+    var s = {
+      mu: Number($('in-mu').value), u: String(G.toNum(G.div(G.dec($('in-u').value || '0'), G.q(100)))),
+      reductionEnabled: $('in-red').checked, noticeMonth: Number($('in-notice').value),
+      mx: Number($('in-mx').value), preset: $('in-preset').value, mode: $('in-mode').value
+    };
+    return { data: d, settings: s };
+  }
+
+  function fillForm() {
+    var f = FILED.fields, s = G.DEFAULT_SCENARIOS;
+    $('in-mw').value = f.contracted_demand_kw.value / 1000;
+    $('in-pf').value = f.power_factor.value;
+    $('in-start').value = f.esa_start_date.value.slice(0, 7);
+    $('in-ramp').value = (f.ramp_schedule.value || []).map(function (x) { return x * 100; }).join(', ');
+    $('in-pT').value = f['rate.transmission_demand_usd_per_kw_30d'].value.toFixed(3);
+    $('in-pG').value = f['rate.onpeak_generation_usd_per_kw_30d'].value.toFixed(3);
+    $('in-minT').value = Math.round(f['min_pct.transmission'].value * 100);
+    $('in-minG').value = Math.round(f['min_pct.generation'].value * 100);
+    $('in-coll').value = f.collateral_usd_per_mva.value;
+    $('in-preset').value = f.credit_preset.value;
+    $('in-mu').value = s.mu; $('in-u').value = Number(s.u) * 100;
+    $('in-red').checked = s.reductionEnabled; $('in-notice').value = s.noticeMonth;
+    $('in-mx').value = s.mx; $('in-mode').value = s.mode;
+  }
+
+  var FILED_INPUTS = [
+    ['in-pT', 'rate.transmission_demand_usd_per_kw_30d', 1], ['in-pG', 'rate.onpeak_generation_usd_per_kw_30d', 1],
+    ['in-minT', 'min_pct.transmission', 100], ['in-minG', 'min_pct.generation', 100], ['in-coll', 'collateral_usd_per_mva', 1]
+  ];
+  function editedFiled() {
+    var out = [];
+    FILED_INPUTS.forEach(function (x) {
+      var el = $(x[0]);
+      var filed = FILED.fields[x[1]].value * x[2];
+      var same = el.value.trim() !== '' && Math.abs(Number(el.value) - filed) < 1e-9;
+      el.classList.toggle('edited', !same);
+      if (!same) out.push(x[1]);
+    });
+    return out;
+  }
+
+  // ---------------------------------------------------------------- render
+  function render() {
+    var err = $('banner-error');
+    var form;
+    try {
+      form = readForm();
+      state.result = G.computeAll(form.data, form.settings);
+      state.data = form.data; state.settings = state.result.settings;
+      err.hidden = true;
+    } catch (e) {
+      err.textContent = 'Cannot compute with these inputs. ' + e.message;
+      err.hidden = false;
+      return;
+    }
+    var edited = editedFiled();
+    $('banner-edited').hidden = edited.length === 0;
+    state.edited = edited;
+    state.generatedAt = new Date().toISOString();
+    renderFront();
+    renderScenarios();
+    renderMonthly();
+    renderLimits();
+    renderProvenance();
+    renderExhibit();
+    updateHash();
+  }
+
+  function dealLine(r) {
+    var p = r.params, d = state.data.fields;
+    var mw = G.toNum(p.C) / 1000, mva = G.toNum(p.kva) / 1000;
+    var ramp = p.ramp.length ? 'ramp ' + p.ramp.map(function (x) { return Math.round(G.toNum(x) * 100) + '%'; }).join('/') + ' by contract year' : 'no ramp (100% at connection)';
+    return fmtNum(mw) + ' MW contracted demand, ' + fmtNum(mva) + ' MVA at power factor ' + d.power_factor.value +
+      ', transmission voltage (69 kV or above), ESA starting ' + monthLabel(p.start) + ', ' + ramp +
+      ', two base demand components only, nominal and undiscounted, rates held constant.' +
+      (r.settings.mode === 'fixture' ? ' Billing periods: 168 fixture periods of 30 days.' : ' Billing periods: calendar months with actual days.');
+  }
+  function fmtNum(x) { return (Math.round(x * 1000) / 1000).toLocaleString('en-US'); }
+  function monthLabel(iso) { var b = G.buildPeriods(iso, 1, 'calendar')[0]; return b.label; }
+
+  function renderFront() {
+    var r = state.result, p = r.params, f = r.front, s = r.settings;
+    var mw = G.div(p.C, G.q(1000));
+    $('question').innerHTML = 'Dominion proposes to credit &ldquo;expected transmission revenues&rdquo;, computed over 14 years at the GS-5 85% transmission minimum, against the connection cost a 100 MW customer would have to contribute (PUR-2026-00131' +
+      pageTag(['ciac']) + ', comments due 12 Jan 2027' + pageTag(['due']) + '). Under the accepted GS-5 rates, what is that transmission floor worth in dollars, how does it move if the customer runs at half its contracted load or leaves in year 5, and precisely what remains unknown?';
+    $('deal-line').textContent = 'Deal shown: ' + dealLine(r);
+    $('kicker').innerHTML = 'Virginia Electric and Power Company (Dominion Energy Virginia), Schedule GS-5. Accepted tariff Doc. Con. Cen. 261030057, accepted for filing 14 Oct 2026' + pageTag(['acc']) + ', effective for usage on and after 1 Jan 2027.';
+
+    var cards = [];
+    // 1. transmission floor
+    cards.push('<article class="card"><h3>1. Transmission floor</h3>' +
+      '<div class="lead">' + n($$(f.floorT_term), 'floorT') + '</div>' +
+      '<p>over the 14-year term (' + r.runs.S0.totals.days.toLocaleString('en-US') + ' billing days at ' + kw(G.mul(p.minT, p.C)) + ' kW).</p>' +
+      '<p>' + n($$(f.floorT_30d), 'floorT') + ' per 30 days; ' + n($$(f.floorT_365d), 'floorT') + ' per 365 days (' +
+      n($$(G.div(f.floorT_365d, mw)), 'perMW') + ' per MW).</p>' +
+      '<p>Full-load transmission revenue over the same term: ' + n($$(f.fullT_term), 'fullT') + '.</p></article>');
+
+    // 2. underutilization
+    var s0 = r.summaries.S0, s1 = r.summaries.S1, run1 = r.runs.S1;
+    var uPct = Math.round(G.toNum(G.dec(s.u)) * 1000) / 10;
+    var c2 = '<article class="card"><h3>2. At ' + uPct + '% load from month ' + s.mu + '</h3>';
+    if (s1) {
+      var binds = run1.rows.filter(function (row) { return row.m >= s.mu; }).every(function (row) { return G.cmp(row.BT, G.mul(p.minT, row.C)) === 0; });
+      var up = G.ratchetUplift(p, run1);
+      c2 += '<div class="lead">' + n($$(s1.revenueDifference), 'diff') + '</div>' +
+        '<p>demand-charge revenue difference versus full load. Total billed demand charges fall from ' + n($$(s0.billed), 'billed') + ' to ' + n($$(s1.billed), 'billed') + '.</p>' +
+        (binds ? '<p>The transmission floor does not move: from month ' + s.mu + ' the ' + kw(G.mul(p.minT, p.C)) + ' kW floor binds over measured demand of ' + kw(G.mul(G.dec(s.u), p.C)) + ' kW.</p>'
+          : '<p>Transmission billed over the term: ' + n($$(s1.transmission.billed), 'billed') + ', against a floor of ' + n($$(s1.transmission.floor), 'floorT') + '.</p>') +
+        (G.cmp(up.value, G.q(0)) > 0 ? '<p>The summer ratchet keeps ' + n($$(up.value), 'ratchet') + ' of generation demand charges in ' + up.first + ' to ' + up.last + ' (' + up.days + ' days); that amount is included above.</p>' : '<p>The summer ratchet adds nothing in this scenario.</p>');
+    } else {
+      c2 += '<p>' + esc(r.refusals.S1 || 'Not computed.') + '</p>';
+    }
+    cards.push(c2 + '</article>');
+
+    // 3. termination
+    var c3 = '<article class="card"><h3>3. Service ends after month ' + s.mx + '</h3>';
+    if (r.s2Presets) {
+      var nq = r.s2Presets.nonqualifying, ql = r.s2Presets.qualifying;
+      c3 += '<div class="lead">' + n($$(nq.exit.value), 'exit') + '</div>' +
+        '<p>contractual exit obligation, both components (remaining minimum charges, months ' + (s.mx + 1) + '-' + p.term + ').</p>' +
+        '<p>Remaining transmission floor: ' + n($$(nq.transmission.remainingFloorAfterExit), 'remT') + '.</p>' +
+        '<p>Collateral then held: ' + n($$(nq.collateral.value), 'coll') + ' (no exemption) or ' + n($$(ql.collateral.value), 'coll') + ' (70% exemption), after ' + nq.collateral.yearsReleased + ' annual releases of 1/14.</p>' +
+        '<p>Unsecured exit obligation, assuming collateral is collectible: ' + n($$(nq.unsecured.value), 'unsec') + ' or ' + n($$(ql.unsecured.value), 'unsec') + '.</p>';
+    } else {
+      c3 += '<p>' + esc(r.refusals.S2 || 'Not computed.') + '</p>';
+    }
+    cards.push(c3 + '</article>');
+
+    // 4. unknown
+    cards.push('<article class="card unknown"><h3>4. Unknown, shown as text, never as a number</h3>' +
+      '<p><span class="undetermined">' + esc(G.RESIDUAL_TEXT) + '</span></p><ul>' +
+      G.UNKNOWNS.map(function (u, i) { return '<li>' + esc(u) + (i === 2 ? pageTag(['fn97']) : '') + '</li>'; }).join('') + '</ul></article>');
+    $('answers').innerHTML = cards.join('');
+  }
+
+  function outCell(o, set) {
+    if (o.status === 'value') return n($$(o.value), set, { noTag: true }) + (o.label ? '<span class="lbl">' + esc(o.label) + '</span>' : '');
+    return '<span class="lbl" style="font-size:12px">' + esc(o.status) + '</span>';
+  }
+
+  function renderScenarios() {
+    var r = state.result;
+    var head = '<thead><tr><th>Scenario</th><th>Demand charges billed' + pageTag(SETS.billed) + '</th><th>1. Revenue difference vs full load' + pageTag(SETS.diff) +
+      '</th><th>2. Contractual exit obligation' + pageTag(['exit', 'minfee']) + '</th><th>3. Available collateral' + pageTag(SETS.coll) +
+      '</th><th>4. Unsecured exit obligation' + pageTag(SETS.unsec) + '</th><th class="text">5. Residual infrastructure cost and allocation</th></tr></thead>';
+    var rows = r.scenarios.map(function (sc) {
+      if (r.refusals[sc.id]) return '<tr class="refused"><td><strong>' + sc.id + '</strong> ' + esc(sc.label) + '</td><td colspan="6" class="text">Refused: ' + esc(r.refusals[sc.id]) + '</td></tr>';
+      var sm = r.summaries[sc.id];
+      return '<tr><td><strong>' + sc.id + '</strong> ' + esc(sc.label) + '<span class="lbl">' + esc(scenarioDesc(sc, r)) + '</span></td>' +
+        '<td>' + n($$(sm.billed), 'billed', { noTag: true }) + '</td>' +
+        '<td>' + n($$(sm.revenueDifference), 'diff', { noTag: true }) + '</td>' +
+        '<td>' + outCell(sm.exit, sm.exit.label && /interpretation/.test(sm.exit.label) ? 'minfee' : 'exit') + (sm.exit.caveat ? '<span class="lbl">' + esc(sm.exit.caveat) + '</span>' : '') + '</td>' +
+        '<td>' + outCell(sm.collateral, 'coll') + (sm.collateral.status === 'value' ? '<span class="lbl">' + esc(sm.collateral.preset) + (sm.collateral.preset === 'qualifying' ? ': 70% exemption' : ': no exemption') + '</span>' : '') + '</td>' +
+        '<td>' + outCell(sm.unsecured, 'unsec') + '</td>' +
+        '<td class="text"><span class="undetermined">UNDETERMINED</span></td></tr>';
+    }).join('');
+    $('tbl-scenarios').innerHTML = head + '<tbody>' + rows + '</tbody>';
+
+    var th = '<thead><tr><th>Scenario</th><th>Transmission floor, months served' + pageTag(SETS.floorT) + '</th><th>Transmission billed' + pageTag(SETS.fullT) + '</th><th>Remaining transmission floor after exit' + pageTag(SETS.remT) + '</th></tr></thead>';
+    var tr = r.scenarios.filter(function (sc) { return !r.refusals[sc.id]; }).map(function (sc) {
+      var t = r.summaries[sc.id].transmission;
+      return '<tr><td><strong>' + sc.id + '</strong> ' + esc(sc.label) + '</td><td>' + n($$(t.floor), 'floorT', { noTag: true }) + '</td><td>' + n($$(t.billed), 'fullT', { noTag: true }) +
+        '</td><td>' + (t.remainingFloorAfterExit ? n($$(t.remainingFloorAfterExit), 'remT', { noTag: true }) : '<span class="lbl">not applicable</span>') + '</td></tr>';
+    }).join('');
+    $('tbl-transmission').innerHTML = th + '<tbody>' + tr + '</tbody>';
+  }
+
+  function scenarioDesc(sc, r) {
+    var s = r.settings;
+    if (sc.kind === 'S0') return 'measured demand = contracted demand every month';
+    if (sc.kind === 'S2') return 'full load through month ' + s.mx + ', then service ends';
+    var base = 'measured ' + Math.round(G.toNum(G.dec(s.u)) * 1000) / 10 + '% of contracted from month ' + s.mu;
+    if (sc.reduction && sc.reduction.enabled) return base + '; 20% reduction notice in month ' + sc.reduction.noticeMonth + ', effective month ' + (sc.reduction.noticeMonth + r.params.noticeMonths);
+    return base;
+  }
+
+  function renderMonthly() {
+    var r = state.result, sel = $('sel-month-sc');
+    var prev = sel.value;
+    var ids = r.scenarios.filter(function (sc) { return r.runs[sc.id]; }).map(function (sc) { return sc.id; });
+    sel.innerHTML = ids.map(function (id) { return '<option value="' + id + '">' + id + ' ' + esc(r.summaries[id].label) + '</option>'; }).join('');
+    sel.value = ids.indexOf(prev) >= 0 ? prev : ids[0];
+    var run = r.runs[sel.value];
+    $('monthly-note').textContent = 'kW columns are billing determinants; dollar columns are prorated by days / 30.';
+    var head = '<thead><tr><th>m</th><th>Period</th><th>Days' + pageTag(['pro']) + '</th><th>Contracted kW</th><th>Measured kW</th><th>Ratchet kW' + pageTag(['rch']) +
+      '</th><th>Transmission billing kW' + pageTag(['minT']) + '</th><th>Generation billing kW' + pageTag(['minG']) + '</th><th>Transmission $' + pageTag(['rT']) +
+      '</th><th>Generation $' + pageTag(['rG']) + '</th><th>Demand charges $</th><th>Minimum charges $' + pageTag(['exit']) + '</th></tr></thead>';
+    var body = run.rows.map(function (row) {
+      var a = function (text, k) { return '<a href="' + esc(url(k)) + '" target="_blank" rel="noopener" title="' + esc(titleOf([k])) + '">' + text + '</a>'; };
+      if (!row.served) {
+        return '<tr class="not-served"><td>' + row.m + '</td><td class="text">' + row.label + '</td><td>' + row.days + '</td><td>' + kw(row.C) + '</td><td colspan="7" class="text">not served; remaining minimum charge counts toward the exit obligation</td><td>' + a($$(row.min$), 'exit') + '</td></tr>';
+      }
+      return '<tr><td>' + row.m + '</td><td class="text">' + row.label + '</td><td>' + a(row.days, 'pro') + '</td><td>' + kw(row.C) + '</td><td>' + kw(row.A) + '</td><td>' + a(kw(row.Rch), 'rch') +
+        '</td><td>' + a(kw(row.BT), 'minT') + '</td><td>' + a(kw(row.BG), 'minG') + '</td><td>' + a($$(row.T), 'rT') + '</td><td>' + a($$(row.G), 'rG') +
+        '</td><td>' + a($$(row.D), 'pro') + '</td><td>' + a($$(row.min$), 'exit') + '</td></tr>';
+    }).join('');
+    $('tbl-monthly').innerHTML = head + '<tbody>' + body + '</tbody>';
+  }
+
+  function renderLimits() {
+    $('limits').innerHTML = G.LIMITS.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
+  }
+
+  function fieldValue(f) {
+    var v = f.value;
+    if (Array.isArray(v)) return v.length ? v.join(', ') : 'none';
+    if (typeof v === 'number') return v.toLocaleString('en-US', { maximumFractionDigits: 6 });
+    return String(v);
+  }
+  function fieldCite(f) {
+    if (!f.page || !f.source || f.source === 'user') return '';
+    var src = state.data.sources[f.source];
+    var first = String(f.page).split('-')[0];
+    return '<a href="' + esc(src.url + '#page=' + first) + '" target="_blank" rel="noopener">' + ABBR[f.source] + ' p. ' + esc(f.page) + '</a>';
+  }
+
+  function renderProvenance() {
+    var fields = state.data.fields;
+    var head = '<thead><tr><th>Field</th><th class="text">Value</th><th class="text">Unit</th><th class="text">Type</th><th class="text">Source, page</th><th class="text">Section and quote</th></tr></thead>';
+    var body = Object.keys(fields).map(function (k) {
+      var f = fields[k];
+      var edited = (state.edited || []).indexOf(k) >= 0;
+      return '<tr><td><code>' + esc(k) + '</code></td><td class="text">' + esc(fieldValue(f)) + (edited ? ' <span class="pill interpretation">edited</span>' : '') + '</td><td class="text">' + esc(f.unit || '') +
+        '</td><td class="text"><span class="pill ' + f.type + '">' + f.type.replace('_', ' ') + '</span></td><td class="text">' + fieldCite(f) +
+        '</td><td class="text">' + esc(f.section || '') + (f.quote ? '<span class="lbl">&ldquo;' + esc(f.quote) + '&rdquo;</span>' : '') + (f.note ? '<span class="lbl">' + esc(f.note) + '</span>' : '') + '</td></tr>';
+    }).join('');
+    $('tbl-provenance').innerHTML = head + '<tbody>' + body + '</tbody>';
+  }
+
+  // ---------------------------------------------------------------- exhibit (print)
+  function renderExhibit() {
+    var r = state.result, p = r.params, fields = state.data.fields, s = r.settings;
+    var notes = [
+      'Demand charges: tariff pp. 167-168 (GS-5 II.B.1.a.3 $7.096/kW, II.B.3.c $2.310/kW), billing determinants pp. 169-170 (VI.A, VI.B.1: highest of measured, 75% summer ratchet, 85% / 60% of contracted demand), proration p. 171 (VII).',
+      'Exit obligation: tariff p. 8, XXVII.E.4 first paragraph (remaining minimum charges at rates in effect at termination). S1b uses the second paragraph; the arithmetic is an interpretation.',
+      'Collateral: tariff p. 4, XXVII.D.1 ($1.5 million per MVA; 70% exemption for qualifying credit) and p. 6, XXVII.D.6 (1/14 released each contract year). Final Order p. 25 states $1.5 million/MW; the accepted tariff governs.',
+      'Residual infrastructure cost and allocation: neither the Final Order nor the tariff assigns it; exit-fee ratemaking treatment is deferred (order p. 24, fn. 97).',
+      'Question source: Order for Notice and Comment, PUR-2026-00131, pp. 2 and 8 (Doc. Con. Cen. 261180167).'
+    ];
+    var rows = r.scenarios.map(function (sc) {
+      if (r.refusals[sc.id]) return '<tr><td>' + sc.id + ' ' + esc(sc.label) + '</td><td colspan="7">Refused: ' + esc(r.refusals[sc.id]) + '</td></tr>';
+      var sm = r.summaries[sc.id];
+      var v = function (o) { return o.status === 'value' ? $$(o.value) + (o.label && /interpretation/.test(o.label) ? ' (interp.)' : '') : o.status; };
+      return '<tr><td><b>' + sc.id + '</b> ' + esc(sc.label) + '<br><small>' + esc(scenarioDesc(sc, r)) + '</small></td><td>' + $$(sm.billed) + '</td><td>' + $$(sm.revenueDifference) + '</td><td>' + v(sm.exit) +
+        '</td><td>' + v(sm.collateral) + (sm.collateral.status === 'value' ? '<br><small>' + sm.collateral.preset + '</small>' : '') + '</td><td>' + v(sm.unsecured) + '</td><td>UNDETERMINED</td><td>' + $$(sm.transmission.floor) + '<br><small>billed ' + $$(sm.transmission.billed) + '</small></td></tr>';
+    }).join('');
+    var keys = ['contracted_demand_kw', 'power_factor', 'voltage_class', 'esa_start_date', 'ramp_schedule', 'contract_term_months', 'rate.transmission_demand_usd_per_kw_30d', 'rate.onpeak_generation_usd_per_kw_30d',
+      'min_pct.transmission', 'min_pct.generation', 'ratchet.summer_pct', 'ratchet.lookback_months', 'proration_divisor_days', 'collateral_usd_per_mva', 'collateral_usd_per_mw_order', 'collateral_exemption_pct',
+      'collateral_release_per_year', 'credit_preset', 'reduction.free_pct', 'reduction.notice_months', 'exit_fee_rule', 'min_contract_exit_fee_arithmetic', 'rate_escalation', 'discount_rate'];
+    var inRows = keys.map(function (k) {
+      var f = fields[k];
+      var val = fieldValue(f);
+      if (val.length > 34) val = val.slice(0, 32) + '...';
+      return '<tr><td>' + esc(k) + '</td><td>' + esc(val) + '</td><td>' + f.type.replace('_', ' ') + '</td><td>' + (f.page && f.source !== 'user' ? ABBR[f.source] + ' p. ' + esc(f.page) : '') + '</td></tr>';
+    });
+    var half = Math.ceil(inRows.length / 2);
+    var inTable = function (list) { return '<table class="ex-in"><thead><tr><th>Input</th><th>Value</th><th>Type</th><th>Cite</th></tr></thead><tbody>' + list.join('') + '</tbody></table>'; };
+    var f = r.front;
+    var nq = r.s2Presets ? r.s2Presets.nonqualifying : null;
+    $('exhibit').innerHTML =
+      '<div class="ex-title"><div><div class="ex-k">gridgap exhibit</div><h1>GS-5 transmission floor and contractual obligations</h1>' +
+      '<div class="ex-meta">' + esc(fields.utility.value) + '. Schedule GS-5 and Terms and Conditions XXVII. Tariff Doc. Con. Cen. 261030057, accepted for filing 14 Oct 2026 (T p. 1), effective 1 Jan 2027. Final Order Doc. Con. Cen. 251140150, Case No. PUR-2025-00058.</div></div>' +
+      '<div class="ex-stamp">' + (state.edited && state.edited.length ? '<b>USER-EDITED INPUTS</b><br>' : '') + 'engine v' + G.ENGINE_VERSION + '<br>' + esc(state.generatedAt) + '</div></div>' +
+      '<p class="ex-q"><b>Question.</b> ' + esc(QUESTION_PLAIN) + '</p>' +
+      '<p class="ex-deal"><b>Deal.</b> ' + esc(dealLine(r)) + '</p>' +
+      '<p class="ex-front"><b>Transmission floor</b><sup>1</sup>: ' + $$(f.floorT_30d) + ' per 30 days; ' + $$(f.floorT_365d) + ' per 365 days; <b>' + $$(f.floorT_term) + '</b> over the term (' + r.runs.S0.totals.days + ' days). Full-load transmission over the term: ' + $$(f.fullT_term) + '.' +
+      (nq ? ' Remaining transmission floor after month ' + s.mx + ': ' + $$(nq.transmission.remainingFloorAfterExit) + '.' : '') + '</p>' +
+      '<table class="ex-sc"><thead><tr><th>Scenario</th><th>Billed<sup>1</sup></th><th>1. Revenue difference vs full load<sup>1</sup></th><th>2. Contractual exit obligation<sup>2</sup></th><th>3. Available collateral<sup>3</sup></th><th>4. Unsecured exit obligation<sup>2,3</sup></th><th>5. Residual cost and allocation<sup>4</sup></th><th>Transmission floor<sup>1</sup></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      (r.s2Presets ? (function () { var other = s.preset === 'qualifying' ? r.s2Presets.nonqualifying : r.s2Presets.qualifying; return '<p class="ex-cav"><b>S2 under the other credit preset</b> (' + other.collateral.preset + (other.collateral.preset === 'qualifying' ? ', 70% exemption' : ', no exemption') + '): collateral held ' + G.fmtUSD(other.collateral.value) + '; unsecured exit obligation ' + G.fmtUSD(other.unsecured.value) + ', assuming collateral is collectible.</p>'; })() : '') +
+      (r.summaries.S1b ? '<p class="ex-cav"><b>Interpretation.</b> ' + esc(r.summaries.S1b.exit.caveat) + '</p>' : '') +
+      '<p class="ex-und"><b>' + esc(G.RESIDUAL_TEXT) + '</b> Needed to determine it: incremental cost of the connecting and network facilities; alternative use of the capacity; any CIAC actually paid; treatment of exit-fee receipts (O p. 24, fn. 97); the signed ESA.</p>' +
+      '<div class="ex-cols"><div>' + inTable(inRows.slice(0, half)) + '</div><div>' + inTable(inRows.slice(half)) + '</div></div>' +
+      '<div class="ex-limits"><b>Limits.</b> ' + G.LIMITS.map(esc).join(' ') + '</div>' +
+      '<ol class="ex-notes">' + notes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
+      '<div class="ex-foot">Inputs SHA-256: <span id="ex-hash">' + esc(state.hash || 'computing') + '</span>. Page numbers are PDF pages. T = tariff 261030057; O = order 251140150. Prototype; not legal or financial advice.</div>';
+  }
+
+  function updateHash() {
+    var inputs = G.evidenceInputs(state.data, state.result.settings);
+    var stamp = state.generatedAt;
+    G.sha256(G.canonicalJSON(inputs)).then(function (h) {
+      if (stamp !== state.generatedAt) return;
+      state.hash = h;
+      var el = $('ex-hash'); if (el) el.textContent = h;
+      renderFoot();
+    }).catch(function (e) { state.hash = 'unavailable (' + e.message + ')'; renderFoot(); });
+    renderFoot();
+  }
+
+  function renderFoot() {
+    $('foot').innerHTML = 'Engine v' + G.ENGINE_VERSION + '. Inputs SHA-256: <code>' + esc(state.hash || 'computing') + '</code>. Computed ' + esc(state.generatedAt || '') +
+      '. Code MIT; original data and annotations CC BY 4.0; SCC documents keep their own status and are linked, not copied. Not legal or financial advice.';
+  }
+
+  function download() {
+    if (!state.result) return;
+    var at = new Date().toISOString();
+    G.buildEvidence(state.data, state.result, at).then(function (ev) {
+      var blob = new Blob([JSON.stringify(ev, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'gridgap-evidence-' + ev.inputs_sha256.slice(0, 12) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    }).catch(function (e) {
+      var err = $('banner-error'); err.textContent = 'Could not build the evidence file: ' + e.message; err.hidden = false;
+    });
+  }
+
+  // ---------------------------------------------------------------- wire up
+  var timer = null;
+  function schedule() { clearTimeout(timer); timer = setTimeout(render, 120); }
+  document.addEventListener('DOMContentLoaded', function () {
+    try { G.validateDeal(FILED); } catch (e) { $('banner-error').textContent = e.message; $('banner-error').hidden = false; return; }
+    fillForm();
+    $('form').addEventListener('input', schedule);
+    $('form').addEventListener('change', schedule);
+    $('sel-month-sc').addEventListener('change', renderMonthly);
+    $('btn-reset').addEventListener('click', function () { fillForm(); render(); });
+    $('btn-print').addEventListener('click', function () { renderExhibit(); window.print(); });
+    $('btn-download').addEventListener('click', download);
+    window.addEventListener('beforeprint', renderExhibit);
+    render();
+  });
+})();
