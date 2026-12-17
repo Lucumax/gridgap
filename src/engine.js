@@ -134,7 +134,7 @@
     // unity is implemented: 1 MW = 1 MVA.
     if (cmp(pf, q(1)) !== 0) throw new Error('Only unity power factor (1.00) is implemented: the kW/kVA basis of the minimums at other power factors depends on ESA terms not in the record.');
     var C = dec(f('contracted_demand_kw'));
-    if (cmp(C, q(25000)) < 0) throw new Error('Contracted demand below 25 MW is outside the High Load Customer terms (tariff p. 3, XXVII.A) and GS-5 (tariff p. 165, I.D.2).');
+    if (cmp(C, q(25000)) < 0) throw new Error('Contracted demand below 25 MW is outside this prototype: it models customers whose contracted demand makes them High Load Customers (tariff p. 3, XXVII.A also admits customers by measured demand, which is not modelled).');
     if (cmp(C, q(10000000)) > 0) throw new Error('Contracted demand above 10,000 MW is outside the range this prototype checks.');
     var startM = /^(\d{4})-(\d{2})-01$/.exec(String(f('esa_start_date')));
     if (!startM || Number(startM[2]) < 1 || Number(startM[2]) > 12) throw new Error('ESA start date must be the first day of a valid month, YYYY-MM-01.');
@@ -264,10 +264,10 @@
     var origC = [], C = [], A = [];
     var reduction = null;
     var intIn = function (v, lo, hi, label) {
-      if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(label + ' must be a whole number from ' + lo + ' to ' + hi + '.');
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < lo || v > hi) throw new Error(label + ' must be a whole number from ' + lo + ' to ' + hi + '.');
     };
     if (sc.kind === 'S1' && sc.reduction && sc.reduction.enabled) {
-      var nm = Number(sc.reduction.noticeMonth);
+      var nm = sc.reduction.noticeMonth;
       intIn(nm, 1, n, 'Reduction notice month');
       if (p.ramp.length) throw new Error('The 20% reduction is not combined with a load ramp in this version: the tariff does not say which capacity a reduction during the ramp applies to.');
       var eff = nm + p.noticeMonths;
@@ -288,12 +288,14 @@
       if (reduction && m >= reduction.effectiveMonth) c = mul(c0, sub(q(1), p.reductionPct));
       C.push(c);
       var a = c0;
-      if (sc.kind === 'S1' && m >= sc.mu) a = mul(dec(sc.u), p.C);
+      // Spec 4.2: A_m = u x C_1, the contracted demand in month 1 (after any ramp).
+      if (sc.kind === 'S1' && m >= sc.mu) a = mul(dec(sc.u), rampedC(p, 1));
       A.push(a);
     }
 
     if (reduction) {
       var reducedC = mul(p.C, sub(q(1), p.reductionPct));
+      if (cmp(reducedC, q(25000)) < 0) throw new Error('Reduction refused in this model: contracted demand after the reduction (' + fmtKW(reducedC) + ' kW) would be below 25 MW, and GS-5 then stops applying (tariff p. 165, I.D.2).');
       var maxA = ZERO;
       for (var k = reduction.noticeMonth; k < reduction.effectiveMonth; k++) maxA = max(maxA, A[k - 1]);
       if (cmp(reducedC, maxA) < 0) {
@@ -381,9 +383,9 @@
   function scenarioList(s) {
     return [
       { id: 'S0', kind: 'S0', label: 'Full load', mode: s.mode },
-      { id: 'S1', kind: 'S1', label: 'Underutilization', mode: s.mode, mu: Number(s.mu), u: s.u, reduction: { enabled: false } },
-      s.reductionEnabled ? { id: 'S1b', kind: 'S1', label: 'Underutilization with 20% reduction', mode: s.mode, mu: Number(s.mu), u: s.u, reduction: { enabled: true, noticeMonth: Number(s.noticeMonth) } } : null,
-      { id: 'S2', kind: 'S2', label: 'Termination', mode: s.mode, mx: Number(s.mx) }
+      { id: 'S1', kind: 'S1', label: 'Underutilization', mode: s.mode, mu: s.mu, u: s.u, reduction: { enabled: false } },
+      s.reductionEnabled ? { id: 'S1b', kind: 'S1', label: 'Underutilization with 20% reduction', mode: s.mode, mu: s.mu, u: s.u, reduction: { enabled: true, noticeMonth: s.noticeMonth } } : null,
+      { id: 'S2', kind: 'S2', label: 'Termination', mode: s.mode, mx: s.mx }
     ].filter(Boolean);
   }
 
@@ -530,7 +532,7 @@
     return sha256(canonicalJSON(inputs)).then(function (hash) {
       var results = {};
       result.scenarios.forEach(function (sc) {
-        if (result.refusals[sc.id]) { results[sc.id] = { refused: result.refusals[sc.id] }; return; }
+        if (result.refusals[sc.id]) { results[sc.id] = { refused: result.refusals[sc.id], residual_infrastructure_cost_and_allocation: 'UNDETERMINED' }; return; }
         var o = summaryToJSON(result.summaries[sc.id]);
         o.monthly = result.runs[sc.id].rows.map(rowToJSON);
         results[sc.id] = o;

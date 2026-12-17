@@ -13,7 +13,7 @@ Findings from reviews of this build and how each was resolved. Newest last.
 | B5 | Pages: every filed page in the spec's section 1 was re-checked against the downloaded PDFs (text extraction, plus page images for pp. 167-168). No contradiction found. | None needed. |
 | B6 | The wording test greps the whole repository. One CSS layout property is the only exemption, and only inside CSS files or HTML style blocks; the repository name "gridgap" does not match the word-boundary pattern. | Documented and self-tested in `tests/wording.test.js`. |
 | B7 | For S1b, collateral and the unsecured exit obligation are shown as "not modelled": no termination is modelled and the fee is computed at the end of the term. The spec leaves these outputs unspecified for S1b (G3 shows n/a). | Labelled on the page and in the evidence file. |
-| B8 | With a ramp, "original contract demand" for the minimum contract exit fee is read as the ramped schedule before any reduction. No golden covers a ramp. | Recorded as part of the interpretation label. |
+| B8 | With a ramp, "original contract demand" for the minimum contract exit fee would need a reading of the ramped schedule. | Superseded: since Codex round 1 the engine refuses a reduction combined with a ramp, so no output depends on this reading. |
 
 ## 2. Codex review gate, round 1 (17 Dec 2026, `codex exec --sandbox read-only`)
 
@@ -38,3 +38,22 @@ Verdict: **FAIL** (6 blockers, 6 majors, 3 minors). Codex independently re-deriv
 | 15 | Minor | The colon-based exemption let banned prose headings through. | Fixed: the exemption now applies only to CSS declarations inside `.css` files or HTML style blocks; a self-test proves a prose heading is caught. |
 
 Codex also noted that its own check exercised print HTML in memory and did not verify Chrome pagination; the build session verified one US-letter page by headless print-to-PDF.
+
+## 3. Codex review gate, round 2 (17 Dec 2026)
+
+Verdict: **FAIL** (3 blockers, 4 majors, 5 minors). Codex confirmed round-1 findings 02, 03 and 12 closed and the rest partly closed; 34 tests passed; the edited-rate evidence export recorded `user_input` with the filed value kept, and the exhibit hash, `inputs_sha256` and an independent digest all matched.
+
+| ID | Sev. | Finding (summary) | Resolution |
+|---|---|---|---|
+| 04 | Blocker | With a ramp and an edited minimum, text still said 85%; the exhibit did not mark the 30-day and 365-day figures as full-capacity references; "above" was used when measured demand equals the floor. | Fixed: percentages come from the inputs; the exhibit marks both figures "at full contracted demand, after the ramp"; the binding sentence says "above" or "equal to" from the actual comparison. |
+| 05 | Blocker | With a ramp, S1 measured demand used final contracted demand, not the spec's u x C_1. | Fixed to the spec: A = u x C_1, the month-1 contracted demand. The card, scenario rows and the new "Active run" line name the base. Test added. |
+| 08 | Blocker | S1b could reduce a contract below 25 MW and keep billing it on GS-5; the initial 25 MW refusal message misdescribed XXVII.A. | Fixed: a reduction below 25 MW is refused (tariff p. 165, I.D.2); the initial refusal is described as a prototype limit, noting that XXVII.A also admits customers by measured demand. Test added. `gs5.continued_eligibility` now states both limbs of I.D.2. |
+| 01 | Major | Edited runs kept filed-value tooltips and an unqualified "rates held constant at 1 Jan 2027 levels". | Fixed: every tooltip on an edited run says the result uses edited inputs and the linked page holds the filed value; the limits line names the edited fields on page and exhibit. |
+| 06 | Major | The filed minimum-fee summary omitted each branch's rate timing and read as if only a full 20% reduction triggers it. | Fixed: the summary now gives branches (a)-(c) with their rate timing and refers to exercising the XXVII.E.3.a right (a reduction of up to 20%). README row updated. |
+| 07 | Major | Edited or customised runs sat under copy describing the default question. | Fixed: the question is labelled "Default benchmark question" on page and exhibit, and an "Active run" line beside the deal names the S1, S1b and S2 settings, the credit preset and any edited filed values. |
+| 09 | Major | Ctrl+P could print the previous snapshot; Print could emit a newer exhibit before its hash; Download read mutable state. | Fixed: Print and Download bind to one snapshot (render id); if a newer render lands while the hash computes, they restart on it; Download builds evidence from the captured snapshot. Ctrl+P applies any pending edit synchronously and, if the hash is still computing, says so on the exhibit and points to the Print exhibit button. |
+| 10 | Minor | B8 still described a ramp label. | Fixed: B8 marked superseded by the ramp-plus-reduction refusal. |
+| 11 | Minor | HTML steps disagreed with accepted decimals; ramp entries skipped the precision rule; direct calls coerced booleans to months. | Fixed: decimal inputs use step="any"; ramp entries are limited to 0-100 with at most 6 decimals; the engine no longer coerces scenario months and rejects non-numbers. Test added. |
+| 13 | Minor | Collateral and further-reduction summaries omitted conditions. | Fixed in the data note, README and `docs/sources.md`. |
+| 14 | Minor | Uplift components uncited; README coverage claims too broad; refused JSON results omitted the residual label. | Fixed: both components link to their pages; README states exactly what links where and that exact reproduction needs the evidence JSON; refused results carry `UNDETERMINED`. Test added. |
+| 15 | Minor | The exemption worked on whole lines; encoded em dashes were missed. | Fixed: only real declarations inside CSS rule bodies are blanked, character for character; prose after a style element, CSS strings and HTML em-dash entities are caught. Six self-tests added. |

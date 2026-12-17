@@ -58,7 +58,29 @@
       }).join(',');
     }).join('; ') + '</span>';
   }
-  function titleOf(keys) { return keys.map(function (k) { var c = CITE[k]; return ABBR[c[0]] + ' p. ' + c[1] + ': ' + c[2]; }).join('\n'); }
+  function titleOf(keys) {
+    var pre = state.edited && state.edited.length ? 'Computed with USER-EDITED inputs; the linked page holds the filed value, not the one used.\n' : '';
+    return pre + keys.map(function (k) { var c = CITE[k]; return ABBR[c[0]] + ' p. ' + c[1] + ': ' + c[2]; }).join('\n');
+  }
+  function fmtPct(r) { return (Math.round(G.toNum(r) * 100000) / 1000) + '%'; }
+  /** Limits text for the active run: the constant-rates line says so when rates are edited. */
+  function limitsFor() {
+    return G.LIMITS.map(function (l) {
+      if (/^Rates held constant/.test(l) && state.edited && state.edited.length) return 'Rates held constant at the values entered. USER-EDITED: one or more differ from the filed 1 Jan 2027 values (' + state.edited.join(', ') + ').';
+      return l;
+    });
+  }
+  /** One line naming the active run, so customised results are never read as the default question. */
+  function activeRun(r) {
+    var s = r.settings, p = r.params;
+    var c1 = p.ramp.length ? G.mul(p.C, p.ramp[0]) : p.C;
+    var parts = ['S1 measured demand ' + (Math.round(G.toNum(G.dec(s.u)) * 1000) / 10) + '% of month-1 contracted demand (' + kw(G.mul(G.dec(s.u), c1)) + ' kW) from month ' + s.mu];
+    if (s.reductionEnabled) parts.push('S1b 20% reduction notice in month ' + s.noticeMonth);
+    parts.push('S2 service ends after month ' + s.mx);
+    parts.push('credit preset ' + s.preset);
+    parts.push(state.edited && state.edited.length ? 'USER-EDITED filed values: ' + state.edited.join(', ') : 'all filed values as accepted');
+    return 'Active run: ' + parts.join('; ') + '.';
+  }
   /** A number that links to its first filed source, followed by every page it rests on. */
   function n(text, set, opts) {
     var keys = typeof set === 'string' ? SETS[set] : set;
@@ -114,7 +136,7 @@
     var rampParts = ramp.split(/[,\s]+/).filter(Boolean);
     if (ramp && !rampParts.length) throw new Error('Load ramp has no percentages. Leave it blank for 100% at connection.');
     f.ramp_schedule.value = rampParts.map(function (x) {
-      if (!/^\d+(\.\d+)?$/.test(x)) throw new Error('Load ramp entries must be percentages, e.g. 25, 50, 75, 100.');
+      if (!/^\d+(\.\d{1,6})?$/.test(x) || Number(x) > 100) throw new Error('Load ramp entries must be percentages from 0 to 100 with at most 6 decimals, e.g. 25, 50, 75, 100.');
       return pct(x);
     });
     setFiled(f, 'rate.transmission_demand_usd_per_kw_30d', need('in-pT', 'Transmission demand rate', { min: 0, max: 1000 }), 1);
@@ -197,6 +219,8 @@
     }
     state.generatedAt = new Date().toISOString();
     state.hash = null;
+    state.renderId = (state.renderId || 0) + 1;
+    state.snapshot = { id: state.renderId, data: state.data, result: state.result };
     renderFront();
     renderScenarios();
     renderMonthly();
@@ -221,9 +245,9 @@
   function renderFront() {
     var r = state.result, p = r.params, f = r.front, s = r.settings;
     var mw = G.div(p.C, G.q(1000));
-    $('question').innerHTML = 'Dominion proposes that qualifying Large-Load Customers of 100 MW or more contribute toward direct-connect transmission facilities, net of a credit for &ldquo;expected transmission revenues&rdquo; calculated over 14 years at an 85% minimum to align with GS-5 (PUR-2026-00131, a pending proposal' +
+    $('question').innerHTML = '<b>Default benchmark question.</b> Dominion proposes that qualifying Large-Load Customers of 100 MW or more contribute toward direct-connect transmission facilities, net of a credit for &ldquo;expected transmission revenues&rdquo; calculated over 14 years at an 85% minimum to align with GS-5 (PUR-2026-00131, a pending proposal' +
       pageTag(['ciac']) + '; comments due 12 Jan 2027' + pageTag(['due']) + '). As a benchmark for that credit: under the accepted GS-5 rates, what is the GS-5 transmission floor worth in dollars, how do billed charges move if the customer runs at half its contracted load or leaves in year 5, and precisely what remains unknown?';
-    $('deal-line').textContent = 'Deal shown: ' + dealLine(r);
+    $('deal-line').textContent = 'Deal shown: ' + dealLine(r) + ' ' + activeRun(r);
     $('kicker').innerHTML = 'Virginia Electric and Power Company (Dominion Energy Virginia), Schedule GS-5. Accepted tariff Doc. Con. Cen. 261030057, accepted for filing 14 Oct 2026' + pageTag(['acc']) + ', effective for usage on and after 1 Jan 2027.';
 
     var cards = [];
@@ -231,7 +255,7 @@
     // 1. transmission floor
     cards.push('<article class="card"><h3>1. Transmission floor (benchmark)</h3>' +
       '<div class="lead">' + n($$(f.floorT_term), 'floorT') + '</div>' +
-      '<p>over the 14-year term (' + r.runs.S0.totals.days.toLocaleString('en-US') + ' billing days at ' + (ramped ? '85% of contracted demand in each month, following the ramp' : kw(G.mul(p.minT, p.C)) + ' kW') + ').</p>' +
+      '<p>over the 14-year term (' + r.runs.S0.totals.days.toLocaleString('en-US') + ' billing days at ' + (ramped ? fmtPct(p.minT) + ' of contracted demand in each month, following the ramp' : kw(G.mul(p.minT, p.C)) + ' kW') + ').</p>' +
       '<p>' + n($$(f.floorT_30d), 'floorT') + ' per 30 days; ' + n($$(f.floorT_365d), 'floorT') + ' per 365 days (' +
       n($$(G.div(f.floorT_365d, mw)), 'perMW') + ' per MW)' + (ramped ? ' at full contracted demand, after the ramp' : '') + '.</p>' +
       '<p>Full-load transmission revenue over the same term: ' + n($$(f.fullT_term), 'fullT') + '.</p></article>');
@@ -239,7 +263,7 @@
     // 2. underutilization
     var s0 = r.summaries.S0, s1 = r.summaries.S1, run1 = r.runs.S1;
     var uPct = Math.round(G.toNum(G.dec(s.u)) * 1000) / 10;
-    var c2 = '<article class="card"><h3>2. At ' + uPct + '% of contracted demand from month ' + s.mu + '</h3>';
+    var c2 = '<article class="card"><h3>2. At ' + uPct + '% of ' + (ramped ? 'month-1 ' : '') + 'contracted demand from month ' + s.mu + '</h3>';
     if (s1) {
       var binds = run1.rows.filter(function (row) { return row.m >= s.mu; }).every(function (row) { return G.cmp(row.BT, G.mul(p.minT, row.C)) === 0; });
       var up = G.ratchetUplift(p, run1);
@@ -247,10 +271,14 @@
       var move = dir < 0 ? 'fall from ' : dir > 0 ? 'rise from ' : 'stay at ';
       c2 += '<div class="lead">' + n($$(s1.revenueDifference), 'diff') + '</div>' +
         '<p>demand-charge revenue difference versus full load (full load minus this scenario). Total billed demand charges ' + move + n($$(s0.billed), 'billed') + (dir === 0 ? '' : ' to ' + n($$(s1.billed), 'billed')) + '.</p>' +
-        (binds ? '<p>Transmission is billed at its floor (' + (ramped ? '85% of contracted demand' : kw(G.mul(p.minT, p.C)) + ' kW') + ') in every month from month ' + s.mu + ', above measured demand of ' + kw(G.mul(G.dec(s.u), p.C)) + ' kW.</p>'
+        (binds ? (function () {
+            var aRow = run1.rows[s.mu - 1], fl = G.mul(p.minT, aRow.C), rel = G.cmp(fl, aRow.A);
+            return '<p>Transmission is billed at its floor (' + (ramped ? fmtPct(p.minT) + ' of contracted demand' : kw(fl) + ' kW') + ') in every month from month ' + s.mu + ', ' +
+              (rel > 0 ? 'above' : 'equal to') + ' measured demand of ' + kw(aRow.A) + ' kW in month ' + s.mu + '.</p>';
+          })()
           : '<p>Transmission billed over the term: ' + n($$(s1.transmission.billed), 'billed') + ', against a floor of ' + n($$(s1.transmission.floor), 'floorT') + '.</p>') +
         (G.cmp(up.value, G.q(0)) > 0
-          ? '<p>The summer ratchet keeps ' + n($$(up.value), 'ratchet') + ' of demand charges billed in ' + up.first + ' to ' + up.last + ' (' + up.days + ' days; generation ' + $$(up.generation) + ', transmission ' + $$(up.transmission) + '). It is in the billed total, so it reduces the revenue difference by that amount.</p>'
+          ? '<p>The summer ratchet keeps ' + n($$(up.value), 'ratchet') + ' of demand charges billed in ' + up.first + ' to ' + up.last + ' (' + up.days + ' days; generation ' + n($$(up.generation), ['rch', 'rG', 'pro']) + ', transmission ' + n($$(up.transmission), ['rch', 'rT', 'pro']) + '). It is in the billed total, so it reduces the revenue difference by that amount.</p>'
           : '<p>The summer ratchet does not lift any bill above the higher of measured demand and the floor in this scenario.</p>');
     } else {
       c2 += '<p>' + esc(r.refusals.S1 || 'Not computed.') + '</p>';
@@ -314,7 +342,7 @@
     var s = r.settings;
     if (sc.kind === 'S0') return 'measured demand = contracted demand every month';
     if (sc.kind === 'S2') return 'full load through month ' + s.mx + ', then service ends';
-    var base = 'measured ' + Math.round(G.toNum(G.dec(s.u)) * 1000) / 10 + '% of contracted from month ' + s.mu;
+    var base = 'measured ' + Math.round(G.toNum(G.dec(s.u)) * 1000) / 10 + '% of month-1 contracted demand from month ' + s.mu;
     if (sc.reduction && sc.reduction.enabled) return base + '; 20% reduction notice in month ' + sc.reduction.noticeMonth + ', effective month ' + (sc.reduction.noticeMonth + r.params.noticeMonths);
     return base;
   }
@@ -343,7 +371,7 @@
   }
 
   function renderLimits() {
-    $('limits').innerHTML = G.LIMITS.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
+    $('limits').innerHTML = limitsFor().map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
   }
 
   function fieldValue(f) {
@@ -414,16 +442,16 @@
       '<div class="ex-title"><div><div class="ex-k">gridgap exhibit</div><h1>GS-5 transmission floor and contractual obligations</h1>' +
       '<div class="ex-meta">' + esc(fields.utility.value) + '. Schedule GS-5 and Terms and Conditions XXVII. Tariff Doc. Con. Cen. 261030057, accepted for filing 14 Oct 2026 (T p. 1), effective 1 Jan 2027. Final Order Doc. Con. Cen. 251140150, Case No. PUR-2025-00058.</div></div>' +
       '<div class="ex-stamp">' + (state.edited && state.edited.length ? '<b>USER-EDITED INPUTS</b><br>' : '') + 'engine v' + G.ENGINE_VERSION + '<br>' + esc(state.generatedAt) + '</div></div>' +
-      '<p class="ex-q"><b>Question.</b> ' + esc(QUESTION_PLAIN) + '</p>' +
-      '<p class="ex-deal"><b>Deal.</b> ' + esc(dealLine(r)) + '</p>' +
-      '<p class="ex-front"><b>Transmission floor</b><sup>1</sup>: ' + $$(f.floorT_30d) + ' per 30 days; ' + $$(f.floorT_365d) + ' per 365 days; <b>' + $$(f.floorT_term) + '</b> over the term (' + r.runs.S0.totals.days + ' days). Full-load transmission over the term: ' + $$(f.fullT_term) + '.' +
+      '<p class="ex-q"><b>Default benchmark question.</b> ' + esc(QUESTION_PLAIN) + '</p>' +
+      '<p class="ex-deal"><b>Deal.</b> ' + esc(dealLine(r)) + ' <b>' + esc(activeRun(r)) + '</b></p>' +
+      '<p class="ex-front"><b>Transmission floor</b><sup>1</sup>: ' + $$(f.floorT_30d) + ' per 30 days; ' + $$(f.floorT_365d) + ' per 365 days' + (p.ramp.length ? ' (both at full contracted demand, after the ramp)' : '') + '; <b>' + $$(f.floorT_term) + '</b> over the term (' + r.runs.S0.totals.days + ' days). Full-load transmission over the term: ' + $$(f.fullT_term) + '.' +
       (nq ? ' Remaining transmission floor after month ' + s.mx + ': ' + $$(nq.transmission.remainingFloorAfterExit) + '.' : '') + '</p>' +
       '<table class="ex-sc"><thead><tr><th>Scenario</th><th>Billed<sup>1</sup></th><th>1. Revenue difference vs full load<sup>1</sup></th><th>2. Contractual exit obligation<sup>2</sup></th><th>3. Available collateral<sup>3</sup></th><th>4. Unsecured exit obligation<sup>2,3</sup></th><th>5. Residual cost and allocation<sup>4</sup></th><th>Transmission floor<sup>1</sup></th></tr></thead><tbody>' + rows + '</tbody></table>' +
       (r.s2Presets ? (function () { var other = s.preset === 'qualifying' ? r.s2Presets.nonqualifying : r.s2Presets.qualifying; return '<p class="ex-cav"><b>S2 under the other credit preset</b> (' + other.collateral.preset + (other.collateral.preset === 'qualifying' ? ', 70% exemption' : ', no exemption') + '): collateral held ' + G.fmtUSD(other.collateral.value) + '; unsecured exit obligation ' + G.fmtUSD(other.unsecured.value) + ', assuming collateral is collectible.</p>'; })() : '') +
       (r.summaries.S1b ? '<p class="ex-cav"><b>Interpretation.</b> ' + esc(r.summaries.S1b.exit.caveat) + '</p>' : '') +
       '<p class="ex-und"><b>' + esc(G.RESIDUAL_TEXT) + '</b> Needed to determine it: incremental cost of the connecting and network facilities; alternative use of the capacity; any CIAC actually paid; treatment of exit-fee receipts (O p. 24, fn. 97); the signed ESA.</p>' +
       '<div class="ex-cols"><div>' + inTable(inRows.slice(0, half)) + '</div><div>' + inTable(inRows.slice(half)) + '</div></div>' +
-      '<div class="ex-limits"><b>Limits.</b> ' + G.LIMITS.map(esc).join(' ') + '</div>' +
+      '<div class="ex-limits"><b>Limits.</b> ' + limitsFor().map(esc).join(' ') + '</div>' +
       '<ol class="ex-notes">' + notes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
       '<div class="ex-foot">Inputs SHA-256: <span id="ex-hash">' + esc(state.hash || 'computing') + '</span>. Abridged values are given in full in the evidence JSON, whose inputs_sha256 is this hash. Page numbers are PDF pages. T = tariff 261030057; O = order 251140150. Prototype; not legal or financial advice.</div>';
   }
@@ -446,12 +474,20 @@
     renderFoot();
   }
 
-  /** Apply any pending edit now and wait for the snapshot's hash, so print and download never use a stale snapshot. */
+  /**
+   * Apply any pending edit now and wait for that snapshot's hash. If another render
+   * replaced the snapshot while the hash was computing, start again on the newer one,
+   * so print and download always use one validated snapshot with its own hash.
+   */
   function flush() {
-    clearTimeout(timer);
+    clearTimeout(timer); timer = null;
     render();
     if (!state.result) return Promise.reject(new Error('Fix the inputs first: ' + $('banner-error').textContent));
-    return state.hashPromise;
+    var snap = state.snapshot;
+    return state.hashPromise.then(function (hash) {
+      if (state.renderId !== snap.id) return flush();
+      return { snap: snap, hash: hash };
+    });
   }
   function showError(msg) { var err = $('banner-error'); err.textContent = msg; err.hidden = false; }
 
@@ -461,9 +497,9 @@
   }
 
   function download() {
-    flush().then(function (hash) {
-      return G.buildEvidence(state.data, state.result, new Date().toISOString()).then(function (ev) {
-        if (ev.inputs_sha256 !== hash) throw new Error('evidence hash does not match the exhibit hash; try again.');
+    flush().then(function (got) {
+      return G.buildEvidence(got.snap.data, got.snap.result, new Date().toISOString()).then(function (ev) {
+        if (ev.inputs_sha256 !== got.hash) throw new Error('evidence hash does not match the exhibit hash; try again.');
         return ev;
       });
     }).then(function (ev) {
@@ -478,7 +514,14 @@
 
   // ---------------------------------------------------------------- wire up
   var timer = null;
-  function schedule() { clearTimeout(timer); timer = setTimeout(render, 120); }
+  function schedule() { clearTimeout(timer); timer = setTimeout(function () { timer = null; render(); }, 120); }
+  /** Browser print (Ctrl+P): apply any pending edit synchronously; the hash may still be computing. */
+  function onNativePrint() {
+    if (timer) { clearTimeout(timer); timer = null; render(); }
+    renderExhibit();
+    var el = $('ex-hash');
+    if (el && !state.hash) el.textContent = 'still computing: use the Print exhibit button for a hashed exhibit';
+  }
   document.addEventListener('DOMContentLoaded', function () {
     try { G.validateDeal(FILED); } catch (e) { $('banner-error').textContent = e.message; $('banner-error').hidden = false; return; }
     fillForm();
@@ -491,7 +534,7 @@
         .catch(function (e) { showError('Cannot print the exhibit: ' + e.message); });
     });
     $('btn-download').addEventListener('click', download);
-    window.addEventListener('beforeprint', renderExhibit);
+    window.addEventListener('beforeprint', onNativePrint);
     render();
   });
 })();

@@ -283,7 +283,27 @@ test('A 20% reduction combined with a load ramp is refused', () => {
   assert.match(r.refusals.S1b, /not combined with a load ramp/);
 });
 
+test('S1b is refused when the reduced contract would fall below 25 MW (tariff p. 165, I.D.2)', () => {
+  const r = G.computeAll(withFields({ contracted_demand_kw: 30000 }), { reductionEnabled: true, noticeMonth: 13 });
+  assert.match(r.refusals.S1b, /below 25 MW/);
+});
+
+test('With a ramp, S1 measured demand is u x C_1, the month-1 contracted demand (spec 4.2)', () => {
+  const r = G.computeAll(withFields({ ramp_schedule: [0.25, 0.5, 0.75, 1] }), {});
+  assert.equal(G.toNum(r.runs.S1.rows[12].A), 12500);
+  assert.equal(G.toNum(r.runs.S1.rows[167].A), 12500);
+});
+
+test('A refused scenario still carries UNDETERMINED in the evidence file', async () => {
+  const data = freshData();
+  const r = G.computeAll(data, { reductionEnabled: true, noticeMonth: 1 });
+  const ev = await G.buildEvidence(data, r, '2026-12-17T00:00:00Z');
+  assert.ok(ev.results.S1b.refused);
+  assert.equal(ev.results.S1b.residual_infrastructure_cost_and_allocation, 'UNDETERMINED');
+});
+
 test('Scenario months must be whole numbers in range', () => {
+  assert.match(G.computeAll(freshData(), { mx: true }).refusals.S2, /whole number/);
   assert.match(G.computeAll(freshData(), { mx: 60.5 }).refusals.S2, /whole number/);
   assert.match(G.computeAll(freshData(), { mx: 168 }).refusals.S2, /whole number from 1 to 167/);
   assert.match(G.computeAll(freshData(), { mu: 0 }).refusals.S1, /whole number/);

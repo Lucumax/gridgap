@@ -324,7 +324,7 @@ globalThis.GRIDGAP_DATA = {
       "page": "4",
       "section": "XXVII.D.1",
       "quote": "shall be exempt of 70% of the Collateral Requirement",
-      "note": "Applies if the High Load Customer (i) maintains a credit rating of at least BBB- from S&P and Baa3 from Moody's (both), (ii) provides a Parental Guaranty from a guarantor meeting the rating or liquidity test (p. 5, XXVII.D.3.a), or (iii) maintains Liquidity greater than 10 times the Collateral Requirement."
+      "note": "Applies if the High Load Customer (i) maintains a credit rating of at least BBB- from S&P and Baa3 from Moody's (both); (ii) provides a Parental Guaranty from its ultimate parent or a corporate affiliate that meets the rating or liquidity test, in a format acceptable to and approved by the Company (p. 5, XXVII.D.3.a); or (iii) maintains Liquidity, calculated in a commercially reasonable manner at the Company's discretion and evidenced by quarterly financial statements and certification, greater than 10 times the Collateral Requirement."
     },
     "credit_preset": {
       "value": "nonqualifying",
@@ -387,14 +387,14 @@ globalThis.GRIDGAP_DATA = {
       "note": "S1b assumes consent is given."
     },
     "gs5.continued_eligibility": {
-      "value": "GS-5 stays applicable unless load factor is below 75% in all of the most recent 24 billing months, or contracted demand falls below 25 MW",
+      "value": "GS-5 stays applicable to a customer with load factor below 75% until it is below 75% in all of the most recent 24 billing months (I.D.1); a customer with contracted demand greater than 25 MW stays on GS-5 even if measured demand is below 25 MW, but GS-5 stops applying if contracted demand decreases below 25 MW (I.D.2)",
       "unit": null,
       "type": "filed",
       "source": "tariff-261030057",
       "page": "165",
       "section": "GS-5 I.D.1 and I.D.2",
-      "quote": "if the Customer's contracted demand has decreased to less than 25 MW, this schedule shall not remain applicable",
-      "note": "Not tested by this tool; every scenario assumes the customer stays on GS-5."
+      "quote": "For a Customer served under this schedule, with a contracted demand greater than 25 MW, whose maximum measured demand has decreased to less than or not reached 25 MW, this schedule shall remain applicable. However, if the Customer's contracted demand has decreased to less than 25 MW, this schedule shall not remain applicable.",
+      "note": "Load factor is not tested by this tool. The engine refuses a reduction that would take contracted demand below 25 MW."
     },
     "exit_fee_rule": {
       "value": "nominal value of the remaining minimum charges for the terminated or reduced capacity, determined using applicable rates in effect at the time of the termination or reduction",
@@ -407,7 +407,7 @@ globalThis.GRIDGAP_DATA = {
       "note": null
     },
     "min_contract_exit_fee_rule": {
-      "value": "for a Customer that exercised the one-time 20% reduction: a minimum contract exit fee, applying irrespective of the initial contract term, calculated as the difference between (i) nominal demand charge payments and (ii) original-demand minimum charges through the earlier of term end or termination, plus either remaining original-demand minimums from termination to term end (termination before term end) or post-term minimums at contract demand (termination after term end)",
+      "value": "for a Customer that has exercised its XXVII.E.3.a right to a one-time reduction (of up to 20%): a minimum contract exit fee, applying irrespective of the initial contract term, equal to the difference between (i) nominal demand charge payments and (ii) the sum of (a) nominal minimum charges on the original contract demand at the rates in effect in each billing period, up to the earlier of the initial term end or termination, and either (b) if termination precedes the term end, nominal minimum charges on the original contract demand from termination to the term end at the rates in effect at termination, or (c) if termination follows the term end, nominal minimum charges from the term end to termination on contract demand at the rates in effect in each billing period",
       "unit": null,
       "type": "filed",
       "source": "tariff-261030057",

@@ -58,7 +58,7 @@ Every field in `data/dominion-gs5-2027.json` carries a `type`:
 - **assumed**: set by this tool (unity power factor, constant rates, nominal dollars).
 - **user_input**: a deal term the reader edits.
 
-The engine refuses to run if any field lacks a `type`, or if a `filed` field lacks a `source` or `page`. Page numbers are PDF page numbers of the source file. The page prints the type and page beside every input; the exhibit does so for the 25 inputs needed to reproduce it (the evidence JSON carries all of them). Every dollar figure on the front page, in the scenario tables and in the monthly table links to a PDF page it rests on, with the other pages listed beside it or in the column header.
+The engine refuses to run if any field lacks a `type`, or if a `filed` field lacks a `source` or `page`. Page numbers are PDF page numbers of the source file. The page prints the type and page beside every input. The exhibit lists 25 key inputs with type and page and names the scenario settings in its "Active run" line; reproducing it exactly needs the evidence JSON, which carries every input, every setting and the hash. Dollar figures on the front page link to a PDF page they rest on, with the other pages listed beside them; in the scenario and monthly tables the cells link to one page and the column headers list the rest. When a filed value is edited, the links still point to the filed value, and a tooltip and the banner say so.
 
 ## Formulas
 
@@ -75,8 +75,8 @@ Min_m(C) = (0.85 x 2.310 + 0.60 x 7.096) x C x d_m / 30
 Scenarios:
 
 - **S0 full load:** A<sub>m</sub> = C<sub>m</sub>.
-- **S1 underutilization:** A<sub>m</sub> = C<sub>m</sub> before month m<sub>u</sub>, then u x C (defaults 13 and 50%). Measured demand is set by the scenario, independently of any contractual reduction.
-- **S1b:** S1 plus the one-time 20% reduction, notice served in a chosen month (default 13) and effective 36 months later. The engine refuses the reduction if the reduced capacity is below the maximum measured demand over the notice period (tariff p. 7, XXVII.E.3.c), taking measured on-peak demand as that maximum. It assumes the Company's written consent (tariff p. 165, I.C). A reduction combined with a load ramp is refused.
+- **S1 underutilization:** A<sub>m</sub> = C<sub>m</sub> before month m<sub>u</sub>, then u x C<sub>1</sub>, the contracted demand in month 1 (defaults 13 and 50%; with no ramp, C<sub>1</sub> is the full contracted demand). Measured demand is set by the scenario, independently of any contractual reduction.
+- **S1b:** S1 plus the one-time 20% reduction, notice served in a chosen month (default 13) and effective 36 months later. The engine refuses the reduction if the reduced capacity is below the maximum measured demand over the notice period (tariff p. 7, XXVII.E.3.c), taking measured on-peak demand as that maximum. It assumes the Company's written consent (tariff p. 165, I.C). A reduction combined with a load ramp is refused, and so is one that would take contracted demand below 25 MW (GS-5 then stops applying, tariff p. 165, I.D.2).
 - **S2 termination:** full load through month m<sub>x</sub> (default 60), then service ends. Exit obligation E = sum of Min<sub>m</sub>(C<sub>m</sub>) for m > m<sub>x</sub> at the rates in effect at termination (constant here). Collateral held K = $1.5 million per MVA x MVA x (1 - exemption) x (14 - floor(m<sub>x</sub>/12)) / 14.
 
 Outputs per scenario, in nominal dollars:
@@ -96,13 +96,13 @@ Arithmetic is exact: every amount is a rational number held as two BigInts and r
 | Acceptance | revised terms, schedules and riders "accepted for filing" 14 Oct 2026; effective for usage on and after 1 Jan 2027 | tariff p. 1; sheet footers |
 | Applicability | contracted demand of 25 MW or more, or measured 25 MW or more in 3 of 12 billing months | tariff p. 3, XXVII.A |
 | Minimum demand basis | 85% (distribution and transmission) and 60% (generation) of the kVA capacity of the normal facilities in the ESA | tariff p. 4, XXVII.C |
-| Collateral | $1.5 million per MVA of contracted capacity; 70% exemption for a rating of at least BBB- (S&P) and Baa3 (Moody's), a qualifying Parental Guaranty, or Liquidity above 10 times the requirement | tariff p. 4, XXVII.D.1 |
+| Collateral | $1.5 million per MVA of contracted capacity; 70% exemption for a rating of at least BBB- (S&P) and Baa3 (Moody's), a Parental Guaranty meeting the conditions of XXVII.D.3.a, or Liquidity above 10 times the requirement as the Company calculates it, shown by quarterly statements and certification | tariff p. 4, XXVII.D.1 |
 | Collateral (order) | $1.5 million/MW | order p. 25 |
 | Release | 1/14 of the requirement at the end of each contract year | tariff p. 6, XXVII.D.6 |
 | Term and ramp | 14 years; ramp up to 4 years at 20% a year minimum, or 100% at connection | tariff p. 6, XXVII.E.1 |
-| Reductions | one-time 20% on 36 months' notice with no exit fee on it; a further 30% only with reassignment; never below maximum measured demand over the notice period | tariff p. 7, XXVII.E.3 |
+| Reductions | one-time reduction of up to 20% on 36 months' notice with no exit fee on it; a further 30% only on a separate, non-concurrent 36-month notice, with at least 25 MW remaining and another High Load Customer on the same infrastructure assuming the capacity; never below maximum measured demand over the notice period; reductions need the Company's written consent | tariff p. 7, XXVII.E.3; p. 165, I.C |
 | Exit fee | nominal value of the remaining minimum charges for the terminated or reduced capacity, at rates in effect at the time of termination or reduction | tariff p. 8, XXVII.E.4 |
-| Minimum contract exit fee | after a 20% reduction, a fee applying irrespective of the initial term: the difference between nominal demand charge payments and original-demand minimum charges, with separate branches for termination before and after the term end | tariff p. 8, XXVII.E.4, second paragraph |
+| Minimum contract exit fee | for a customer that has exercised the XXVII.E.3.a one-time reduction (of up to 20%), a fee applying irrespective of the initial term: nominal demand charge payments set against original-demand minimum charges at the rates in each billing period, plus either remaining original-demand minimums to the term end at rates at termination, or post-term minimums at rates in each billing period | tariff p. 8, XXVII.E.4, second paragraph |
 | Consent and continued eligibility | reductions need the Company's express written consent; GS-5 stays applicable unless load factor is below 75% in all of the last 24 billing months or contracted demand falls below 25 MW | tariff p. 165, GS-5 I.C and I.D |
 | Transmission demand rate | $2.310 per kW per 30 days, transmission voltage | tariff p. 168, GS-5 II.B.3.c |
 | On-peak generation demand rate | $7.096 per kW per 30 days, transmission voltage (PJM capacity $1.372 stated separately) | tariff p. 167, GS-5 II.B.1 |

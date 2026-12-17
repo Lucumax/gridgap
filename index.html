@@ -145,24 +145,24 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
     <p class="sub">Edit any input; every output recomputes immediately. Values from the accepted tariff are marked <span class="pill filed">filed</span>. Changing one turns on the USER-EDITED INPUTS banner.</p>
     <form class="form" id="form" autocomplete="off" onsubmit="return false">
       <div class="grp">Deal</div>
-      <label class="f">Contracted demand (MW)<input type="number" id="in-mw" min="25" max="10000" step="1"><span class="hint">user input; 25 MW minimum (tariff p. 3); 100 MW is the PUR-2026-00131 threshold</span></label>
+      <label class="f">Contracted demand (MW)<input type="number" id="in-mw" min="25" max="10000" step="any"><span class="hint">user input; 25 MW minimum (tariff p. 3); 100 MW is the PUR-2026-00131 threshold</span></label>
       <label class="f">Power factor<input type="number" id="in-pf" value="1" readonly aria-readonly="true"><span class="hint">assumed and fixed: only unity is implemented, so MVA = MW</span></label>
       <label class="f">ESA start month<input type="month" id="in-start"><span class="hint">user input; billing periods are calendar months</span></label>
       <label class="f">Load ramp (% by contract year)<input type="text" id="in-ramp" placeholder="blank = 100% at connection"><span class="hint">e.g. 25, 50, 75, 100; filed bounds: up to 4 years, 20% a year minimum</span></label>
       <div class="grp">Scenarios</div>
       <label class="f">Underutilization starts in month<input type="number" id="in-mu" min="1" max="168" step="1"><span class="hint">S1; month 1 = first billing month</span></label>
-      <label class="f">Measured demand after that (% of contracted)<input type="number" id="in-u" min="0" max="100" step="1"><span class="hint">S1; on-peak demand</span></label>
+      <label class="f">Measured demand after that (% of contracted)<input type="number" id="in-u" min="0" max="100" step="any"><span class="hint">S1; on-peak demand</span></label>
       <label class="chk"><input type="checkbox" id="in-red"> <span>Add S1b: serve the one-time 20% reduction notice<br><span class="hint" style="font-weight:400;color:var(--ink-3)">tariff p. 7, XXVII.E.3.a; 36 months' notice</span></span></label>
       <label class="f">Reduction notice served in month<input type="number" id="in-notice" min="1" max="132" step="1"><span class="hint">reduction takes effect 36 months later</span></label>
       <label class="f">Service ends after month<input type="number" id="in-mx" min="1" max="167" step="1"><span class="hint">S2; termination within the 14-year term</span></label>
       <label class="f">Credit preset<select id="in-preset"><option value="nonqualifying">nonqualifying: full collateral</option><option value="qualifying">qualifying: 70% exemption</option></select><span class="hint">tariff p. 4, XXVII.D.1</span></label>
       <label class="f">Billing periods<select id="in-mode"><option value="calendar">calendar months, actual days</option><option value="fixture">168 periods of 30 days (test fixture)</option></select><span class="hint">tariff p. 171, GS-5 VII proration</span></label>
       <div class="grp">Filed values (editing shows the banner)</div>
-      <label class="f">Transmission demand, $/kW per 30 days<input type="number" id="in-pT" step="0.001"><span class="hint">filed 2.310, tariff p. 168</span></label>
-      <label class="f">On-peak generation demand, $/kW per 30 days<input type="number" id="in-pG" step="0.001"><span class="hint">filed 7.096, tariff p. 167</span></label>
-      <label class="f">Transmission minimum (% of contracted)<input type="number" id="in-minT" step="1"><span class="hint">filed 85, tariff p. 169</span></label>
-      <label class="f">Generation minimum (% of contracted)<input type="number" id="in-minG" step="1"><span class="hint">filed 60, tariff p. 170</span></label>
-      <label class="f">Collateral, $ per MVA<input type="number" id="in-coll" step="1000"><span class="hint">filed 1,500,000, tariff p. 4</span></label>
+      <label class="f">Transmission demand, $/kW per 30 days<input type="number" id="in-pT" step="any"><span class="hint">filed 2.310, tariff p. 168</span></label>
+      <label class="f">On-peak generation demand, $/kW per 30 days<input type="number" id="in-pG" step="any"><span class="hint">filed 7.096, tariff p. 167</span></label>
+      <label class="f">Transmission minimum (% of contracted)<input type="number" id="in-minT" step="any"><span class="hint">filed 85, tariff p. 169</span></label>
+      <label class="f">Generation minimum (% of contracted)<input type="number" id="in-minG" step="any"><span class="hint">filed 60, tariff p. 170</span></label>
+      <label class="f">Collateral, $ per MVA<input type="number" id="in-coll" step="any"><span class="hint">filed 1,500,000, tariff p. 4</span></label>
       <div class="form-actions"><button type="button" class="ghost" id="btn-reset">Reset to the filed record</button></div>
     </form>
   </section>

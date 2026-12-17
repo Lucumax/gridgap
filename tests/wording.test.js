@@ -24,12 +24,29 @@ const BANNED = [
   [/\bshould\b/i, 'should'],
   [/the customer owes/i, 'the customer owes'],
   [/the utility loses/i, 'the utility loses'],
-  [/—/, 'em dash']
+  [/—|&mdash;|&#8212;|&#x2014;/i, 'em dash']
 ];
 
-// The only exemption: the CSS layout property ("gap: 8px", "row-gap: 4px"), and only
-// inside a .css file or an HTML <style> block. Strip such declarations before checking.
-const CSS_GAP = /(^|[\s;{])(row-|column-)?gap\s*:\s*[^;}]*/gi;
+// The only exemption: the CSS layout property ("gap: 8px", "row-gap: 4px") as a real
+// declaration inside a CSS rule body, in a .css file or an HTML <style> element. The
+// declaration value may not contain quotes, so a CSS string such as content: "a gap: b"
+// is still scanned. Exempted text is blanked character for character, so line numbers
+// and the rest of each line (including prose after </style>) are still checked.
+const CSS_DECL = /(^|[;{\s])((?:row-|column-)?gap\s*:\s*[^;}"'\n]*)(?=[;}])/gi;
+const blank = (str) => str.replace(/[^\n]/g, ' ');
+
+function stripCssDeclarations(css) {
+  // Only inside rule bodies: { ... }
+  return css.replace(/\{[^{}]*\}/g, (body) => body.replace(CSS_DECL, (m, pre, decl) => pre + blank(decl)));
+}
+
+function exemptCss(name, text) {
+  if (/\.css$/i.test(name)) return stripCssDeclarations(text);
+  if (/\.html$/i.test(name)) {
+    return text.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (m, open, css, close) => open + stripCssDeclarations(css) + close);
+  }
+  return text;
+}
 
 function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -43,12 +60,9 @@ function walk(dir, out) {
 
 function scan(name, text) {
   const hits = [];
-  const isCss = /\.css$/i.test(name), isHtml = /\.html$/i.test(name);
-  let inStyle = false;
-  text.split(/\r?\n/).forEach((line, i) => {
-    if (isHtml && /<style[\s>]/i.test(line)) inStyle = true;
-    const checked = (isCss || inStyle) ? line.replace(CSS_GAP, '$1') : line;
-    if (isHtml && /<\/style>/i.test(line)) inStyle = false;
+  const original = text.split(/\r?\n/);
+  exemptCss(name, text).split(/\r?\n/).forEach((checked, i) => {
+    const line = original[i] || '';
     for (const [re, label] of BANNED) {
       if (re.test(checked)) hits.push(`${name}:${i + 1} uses "${label}": ${line.trim().slice(0, 120)}`);
     }
@@ -69,4 +83,9 @@ test('The scanner catches banned prose, including outside CSS, and exempts only 
   assert.equal(scan('a.html', '<style>\n.x { row-gap: 4px; }\n</style>\n<p>gap: in prose</p>').length, 1);
   assert.equal(scan('a.md', 'the repository is called gridgap').length, 0);
   assert.equal(scan('a.md', 'an em dash — here').length, 1);
+  assert.equal(scan('a.html', '<p>an entity &mdash; here</p>').length, 1);
+  assert.equal(scan('a.html', '<style>.x { gap: 4px; }</style><p>a gap in prose</p>').length, 1, 'prose after </style> on the same line');
+  assert.equal(scan('a.css', '.x::after { content: "a gap: b"; }').length, 1, 'a CSS string is not a declaration');
+  assert.equal(scan('a.css', 'gap: 4px;').length, 1, 'outside a rule body');
+  assert.equal(scan('a.md', '.x { gap: 4px; }').length, 1, 'only CSS files and style elements are exempt');
 });
