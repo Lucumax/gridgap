@@ -30,8 +30,16 @@
     ciac: [N, 2, 'PUR-2026-00131: proposed 100 MW threshold and 14-year, 85% transmission revenue credit'],
     due: [N, 8, 'PUR-2026-00131 Ordering Paragraph 8: comments due 12 Jan 2027']
   };
-  // Which input each cite stands for, so edited-run warnings appear only where they apply.
-  var CITE_FIELD = { rT: 'rate.transmission_demand_usd_per_kw_30d', rG: 'rate.onpeak_generation_usd_per_kw_30d', minT: 'min_pct.transmission', minG: 'min_pct.generation', coll: 'collateral_usd_per_mva' };
+  // Editable filed inputs each figure depends on, so an edited-run warning appears on every
+  // figure an edit changes (and only those). A figure with no declared list depends on all.
+  var F_RT = 'rate.transmission_demand_usd_per_kw_30d', F_RG = 'rate.onpeak_generation_usd_per_kw_30d',
+    F_MT = 'min_pct.transmission', F_MG = 'min_pct.generation', F_CO = 'collateral_usd_per_mva';
+  var DEMAND = [F_RT, F_RG, F_MT, F_MG], ALL_EDITABLE = DEMAND.concat([F_CO]);
+  var DEPS = {
+    floorT: [F_RT, F_MT], fullT: [F_RT], perMW: [F_RT, F_MT], remT: [F_RT, F_MT],
+    billed: DEMAND, diff: DEMAND, ratchet: DEMAND, exit: DEMAND, minfee: DEMAND,
+    coll: [F_CO], unsec: ALL_EDITABLE
+  };
   var SETS = {
     floorT: ['rT', 'minT', 'pro', 'term'],
     fullT: ['rT', 'pro', 'term'],
@@ -60,9 +68,9 @@
       }).join(',');
     }).join('; ') + '</span>';
   }
-  function titleOf(keys) {
-    var hit = keys.some(function (k) { return CITE_FIELD[k] && state.edited && state.edited.indexOf(CITE_FIELD[k]) >= 0; });
-    var pre = hit ? 'Computed with a USER-EDITED value for this page; the linked page holds the filed value, not the one used.\n' : '';
+  function titleOf(keys, deps) {
+    var used = (state.edited || []).filter(function (f) { return (deps || ALL_EDITABLE).indexOf(f) >= 0; });
+    var pre = used.length ? 'Computed with USER-EDITED inputs (' + used.join(', ') + '); the linked pages hold the filed values, not the ones used.\n' : '';
     return pre + keys.map(function (k) { var c = CITE[k]; return ABBR[c[0]] + ' p. ' + c[1] + ': ' + c[2]; }).join('\n');
   }
   /** Percentage with up to 6 decimals, never rounded to 0% for a nonzero value. */
@@ -98,7 +106,7 @@
   /** A number that links to its first filed source, followed by every page it rests on. */
   function n(text, set, opts) {
     var keys = typeof set === 'string' ? SETS[set] : set;
-    var a = '<a class="num" href="' + esc(url(keys[0])) + '" target="_blank" rel="noopener" title="' + esc(titleOf(keys)) + '">' + esc(text) + '</a>';
+    var a = '<a class="num" href="' + esc(url(keys[0])) + '" target="_blank" rel="noopener" title="' + esc(titleOf(keys, typeof set === 'string' ? DEPS[set] : (opts && opts.deps))) + '">' + esc(text) + '</a>';
     return (opts && opts.noTag) ? a : a + pageTag(keys);
   }
   var QUESTION_PLAIN = 'Dominion proposes that qualifying Large-Load Customers of 100 MW or more contribute toward direct-connect transmission facilities, net of a credit for "expected transmission revenues" calculated over 14 years at an 85% minimum to align with GS-5 (PUR-2026-00131, a pending proposal, N p. 2; comments due 12 Jan 2027, N p. 8). As a benchmark for that credit: under the accepted GS-5 rates, what is the GS-5 transmission floor worth in dollars, how do billed charges move if the customer runs at half its contracted load or leaves in year 5, and precisely what remains unknown?';
@@ -293,7 +301,7 @@
           })()
           : '<p>Transmission billed over the term: ' + n($$(s1.transmission.billed), 'billed') + ', against a floor of ' + n($$(s1.transmission.floor), 'floorT') + '.</p>') +
         (G.cmp(up.value, G.q(0)) > 0
-          ? '<p>The summer ratchet keeps ' + n($$(up.value), 'ratchet') + ' of demand charges billed in ' + up.first + ' to ' + up.last + ' (' + up.days + ' days; generation ' + n($$(up.generation), ['rch', 'rG', 'pro']) + ', transmission ' + n($$(up.transmission), ['rch', 'rT', 'pro']) + '). It is in the billed total, so it reduces the revenue difference by that amount.</p>'
+          ? '<p>The summer ratchet keeps ' + n($$(up.value), 'ratchet') + ' of demand charges billed in ' + up.first + ' to ' + up.last + ' (' + up.days + ' days; generation ' + n($$(up.generation), ['rch', 'rG', 'pro'], { deps: DEMAND }) + ', transmission ' + n($$(up.transmission), ['rch', 'rT', 'pro'], { deps: DEMAND }) + '). It is in the billed total, so it reduces the revenue difference by that amount.</p>'
           : '<p>The summer ratchet does not lift any bill above the higher of measured demand and the floor in this scenario.</p>');
     } else {
       c2 += '<p>' + esc(r.refusals.S1 || 'Not computed.') + '</p>';
@@ -374,13 +382,14 @@
       '</th><th>Transmission billing kW' + pageTag(['minT']) + '</th><th>Generation billing kW' + pageTag(['minG']) + '</th><th>Transmission $' + pageTag(['rT']) +
       '</th><th>Generation $' + pageTag(['rG']) + '</th><th>Demand charges $</th><th>Minimum charges $' + pageTag(['exit']) + '</th></tr></thead>';
     var body = run.rows.map(function (row) {
-      var a = function (text, k) { return '<a href="' + esc(url(k)) + '" target="_blank" rel="noopener" title="' + esc(titleOf([k])) + '">' + text + '</a>'; };
+      var MDEPS = { pro: [], rch: [], minT: [F_MT], minG: [F_MG], rT: [F_RT, F_MT], rG: [F_RG, F_MG], exit: DEMAND, sum: DEMAND };
+      var a = function (text, k, depKey) { return '<a href="' + esc(url(k)) + '" target="_blank" rel="noopener" title="' + esc(titleOf([k], MDEPS[depKey || k])) + '">' + text + '</a>'; };
       if (!row.served) {
         return '<tr class="not-served"><td>' + row.m + '</td><td class="text">' + row.label + '</td><td>' + row.days + '</td><td>' + kw(row.C) + '</td><td colspan="7" class="text">not served; remaining minimum charge counts toward the exit obligation</td><td>' + a($$(row.min$), 'exit') + '</td></tr>';
       }
       return '<tr><td>' + row.m + '</td><td class="text">' + row.label + '</td><td>' + a(row.days, 'pro') + '</td><td>' + kw(row.C) + '</td><td>' + kw(row.A) + '</td><td>' + a(kw(row.Rch), 'rch') +
         '</td><td>' + a(kw(row.BT), 'minT') + '</td><td>' + a(kw(row.BG), 'minG') + '</td><td>' + a($$(row.T), 'rT') + '</td><td>' + a($$(row.G), 'rG') +
-        '</td><td>' + a($$(row.D), 'pro') + '</td><td>' + a($$(row.min$), 'exit') + '</td></tr>';
+        '</td><td>' + a($$(row.D), 'pro', 'sum') + '</td><td>' + a($$(row.min$), 'exit') + '</td></tr>';
     }).join('');
     $('tbl-monthly').innerHTML = head + '<tbody>' + body + '</tbody>';
   }
@@ -499,7 +508,7 @@
     if (!state.result) return Promise.reject(new Error('Fix the inputs first: ' + $('banner-error').textContent));
     var snap = state.snapshot;
     return state.hashPromise.then(function (hash) {
-      if (state.renderId !== snap.id) return flush();
+      if (state.renderId !== snap.id || timer || state.renderedRev !== state.formRev) return flush();
       return { snap: snap, hash: hash };
     });
   }

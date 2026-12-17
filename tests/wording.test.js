@@ -36,9 +36,17 @@ const BANNED = [
 const CSS_DECL = /("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(^|[;{\s])((?:row-|column-)?gap\s*:\s*[^;}"'\n]*)(?=[;}])/gi;
 const blank = (str) => str.replace(/[^\n]/g, ' ');
 
+// Tokenise: strings (any content, escaped newlines included), braces, and declarations.
+// A declaration is blanked only at brace depth > 0 and never inside a string.
+const CSS_TOKEN = /("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')|([{}])|((?<=^|[;{\s])(?:row-|column-)?gap\s*:\s*[^;}"'\n]*(?=[;}]))/g;
 function stripCssDeclarations(css) {
-  // Only inside rule bodies: { ... }
-  return css.replace(/\{[^{}]*\}/g, (body) => body.replace(CSS_DECL, (m, str, pre, decl) => str !== undefined ? str : pre + blank(decl)));
+  let depth = 0;
+  return css.replace(CSS_TOKEN, (m, str, brace, decl) => {
+    if (str !== undefined) return str;
+    if (brace === '{') { depth++; return m; }
+    if (brace === '}') { depth = Math.max(0, depth - 1); return m; }
+    return depth > 0 ? blank(decl) : m;
+  });
 }
 
 function exemptCss(name, text) {
@@ -89,5 +97,8 @@ test('The scanner catches banned prose, including outside CSS, and exempts only 
   assert.equal(scan('a.css', '.x::after { content: "a gap: b"; }').length, 1, 'a CSS string is not a declaration');
   assert.equal(scan('a.css', 'gap: 4px;').length, 1, 'outside a rule body');
   assert.ok(scan('a.css', '.x::after { content: "a gap: maybe; b"; gap: 2px; }').length >= 1, 'a CSS string with a semicolon is still scanned');
+  assert.ok(scan('a.css', '.x::after { content: "} a gap: b; {"; }').length >= 1, 'a CSS string with braces is still scanned');
+  assert.ok(scan('a.css', '.x::after { content: "line \\\n a gap: b;"; }').length >= 1, 'a CSS string with an escaped newline is still scanned');
+  assert.equal(scan('a.css', '.a { gap: 1px; }\n.b { row-gap: 2px; column-gap: 3px }').length, 0, 'real declarations stay exempt');
   assert.equal(scan('a.md', '.x { gap: 4px; }').length, 1, 'only CSS files and style elements are exempt');
 });

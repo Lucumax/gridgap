@@ -72,3 +72,13 @@ Verdict: **FAIL** (1 new blocker, 4 majors, 3 minors). Codex confirmed 05, 06, 0
 | 11 | Minor | Bounds differ across the form and direct engine calls. | Recorded: the form is stricter than the engine on some bounds (rates, collateral); every value the engine accepts is computed exactly. Not changed. |
 | 14 | Minor | The page metadata said every number links to its tariff page. | Fixed: it now says dollar figures link to the pages they rest on. |
 | 15 | Minor | A CSS string containing a semicolon could still evade the scan. | Fixed: CSS strings are matched first and left unchanged, so a declaration can never start inside one. Self-test added. |
+
+## 5. Codex review gate, round 4 (17 Dec 2026, confirmation)
+
+Verdict: **FAIL** (2 majors, 1 minor). Codex confirmed 16 (blocker), 01, 07, 14 and 17 closed, and 37 tests passing.
+
+| ID | Sev. | Finding (summary) | Resolution |
+|---|---|---|---|
+| 09 | Major | An edit still inside the 120 ms debounce could pass Print's check after the hash resolved, so the browser print event rendered a pending or invalid exhibit. | Fixed: after the hash resolves, Print and Download also require that no edit is pending and the rendered form revision is the latest; otherwise they re-render and wait again, and an invalid edit stops them with the input error. Checked in a DOM harness: Print then an edit prints the new run, hashed; Print then an invalid edit prints nothing and shows the error. |
+| 18 | Major | The round-3 tooltip filter keyed warnings to cited pages, so figures that depend on an edited input not in their cite list (ratchet uplift after a generation-minimum edit; unsecured obligation after a rate edit) lost the warning. | Fixed: each figure declares the editable inputs it depends on; a figure without a declared list is treated as depending on all of them. The tooltip names the edited inputs used. Checked: a generation-minimum edit warns on the ratchet figure and not on the transmission floor; a rate edit warns on the unsecured obligation; a collateral-only edit warns only on the collateral figures. |
+| 15 | Minor | CSS strings with braces or escaped newlines could still evade the scan. | Fixed: the scanner tokenises CSS (strings, braces, declarations) and blanks a declaration only at brace depth above zero, never inside a string. Three self-tests added. |
