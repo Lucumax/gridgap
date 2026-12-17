@@ -29,6 +29,7 @@
     [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10].some(function (k) { step = k * mag; return target / step <= 4; });
     var half = step / 2;
     var top = Math.ceil((maxVal * 1.04) / half) * half;
+    if (!(top > 0)) { top = 1; step = 1; }
     return { max: top, step: step };
   }
 
@@ -119,7 +120,7 @@
 
     var rightX = X(term) + (view === 'leave' ? 28 : 10);
     var labels = [];
-    var addLabel = function (want, lines, cls, anchorY) { labels.push({ want: want, lines: lines, cls: cls, anchorY: anchorY, h: lines.length * lh, pad: narrow ? 4 : 8 }); };
+    var addLabel = function (want, lines, cls, anchorY) { labels.push({ want: want, lines: lines, cls: cls, anchorY: anchorY, h: lines.length * lh, pad: narrow ? 7 : 8 }); };
 
     if (view === 'full') {
       parts.push('<path d="' + path(full) + '" class="c-scen"/>');
@@ -130,6 +131,8 @@
         var r1 = hf.ratchet.m1, r2 = hf.ratchet.m2;
         var seg = scen.filter(function (p) { return p[0] >= r1 - 1 && p[0] <= r2; });
         parts.push('<path d="' + path(seg) + '" class="c-ratchet"/>');
+        var rc = seg[Math.floor(seg.length / 2)];
+        parts.push('<circle cx="' + X(rc[0]).toFixed(1) + '" cy="' + Y(rc[1]).toFixed(1) + '" r="' + (narrow ? 11 : 14) + '" class="c-ring"/>');
         var mid = seg[Math.floor(seg.length / 2)];
         var ax = X(mid[0]), ay = Y(mid[1]);
         // label above the full-load line, as low as it can sit without crossing it; short leader to the segment
@@ -158,7 +161,12 @@
       var exY = Y(lv.total) - 8;
       parts.push('<text x="' + exA.x.toFixed(1) + '" y="' + (exY - lh).toFixed(1) + '" class="c-lab c-brk-t" text-anchor="' + exA.a + '">Exit fee</text>' +
         '<text x="' + exA.x.toFixed(1) + '" y="' + exY.toFixed(1) + '" class="c-lab c-brk-t c-b" text-anchor="' + exA.a + '">' + money(lv.exitFee) + '</text>');
-      parts.push('<text x="' + (X(lv.mx) + 8).toFixed(1) + '" y="' + (Y(lv.floorAtMx) + lh + 4).toFixed(1) + '" class="c-lab c-floor-t">' + esc(narrow ? money(lv.floorAtMx) : model.names.floorAtMx + ' ' + money(lv.floorAtMx)) + '</text>');
+      var fText = narrow ? money(lv.floorAtMx) : model.names.floorAtMx + ' ' + money(lv.floorAtMx);
+      var fW = fText.length * fs * 0.56;
+      var fRight = X(lv.mx) + 8 + fW < X(term) - 6;
+      var fY = Y(lv.floorAtMx) + lh + 4;
+      if (fY > T + ph - 6) fY = Y(lv.floorAtMx) - 10;
+      parts.push('<text x="' + (fRight ? X(lv.mx) + 8 : X(lv.mx) - 8).toFixed(1) + '" y="' + fY.toFixed(1) + '" class="c-lab c-floor-t" text-anchor="' + (fRight ? 'start' : 'end') + '">' + esc(fText) + '</text>');
       // billed while served: under the bracket top, beside the drop line; full note when it fits, the amount alone otherwise
       var room2 = Y(lv.paid) - 4 - (Y(lv.total) + 6);
       var tiny = narrow && W < 330;

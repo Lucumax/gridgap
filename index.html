@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>gridgap: GS-5 demand charges</title>
+<title>gridgap: GS-5 demand charges · PUR-2026-00131</title>
 <meta name="description" content="What Dominion Energy Virginia's GS-5 large-load contract bills a data center, computed from the accepted tariff. Each figure links to the tariff page it rests on.">
 <script>
 /* Apply a saved theme before first paint. Storage can be unavailable; the page then follows the system. */
@@ -63,12 +63,15 @@ h1 { font: 400 clamp(20px, 0.35rem + 1.15vw, 26px)/1.36 var(--serif); margin: 14
 h1 b { font-weight: 700; }
 h1 a, .tot a, .fact a.num { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
 h1 a:hover, .tot a:hover, .fact a.num:hover, h1 a:focus-visible, .tot a:focus-visible, .fact a.num:focus-visible { border-bottom-color: var(--scen); }
-.u { text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: var(--edge); cursor: help; }
+.u { text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: var(--edge); cursor: help; position: relative; }
+.u:hover::after, .u:focus::after { content: attr(data-def); position: absolute; left: 0; top: 100%; z-index: 20; width: min(340px, 80vw); margin-top: 6px; padding: 8px 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; font: 400 14px/1.4 var(--sans); box-shadow: 0 4px 14px rgba(0,0,0,.18); white-space: normal; }
 .hero { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 0 34px; padding: 0 40px 24px; }
 .left { display: flex; flex-direction: column; min-width: 0; }
 .tabs { display: inline-flex; align-self: flex-start; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; max-width: 100%; }
 .tabs button { font: 15px/1.2 var(--sans); background: transparent; color: var(--ink); border: 0; border-right: 1px solid var(--edge); padding: 9px 15px; cursor: pointer; min-height: 40px; }
 .tabs button:last-child { border-right: 0; }
+.tabs button:focus-visible { outline-offset: -4px; }
+.chart:focus-visible { outline-offset: 4px; }
 .tabs button[aria-selected="true"] { background: var(--tab-on); font-weight: 600; box-shadow: inset 0 -3px 0 var(--scen); }
 .tabs .short { display: none; }
 .tot { margin: 12px 0 2px; font-variant-numeric: tabular-nums; }
@@ -92,6 +95,7 @@ h2.ct { font: 600 18px/1.3 var(--sans); margin: 8px 0 2px; }
 .c-trans { fill: none; stroke: var(--trans); stroke-width: 2; stroke-dasharray: 2 5; }
 .c-scen { fill: none; stroke: var(--scen); stroke-width: 4; stroke-linejoin: round; }
 .c-ratchet { fill: none; stroke: var(--brk); stroke-width: 7; stroke-linecap: round; opacity: .85; }
+.c-ring { fill: none; stroke: var(--brk); stroke-width: 2; }
 .c-dot { fill: var(--floor); } .c-bracket { fill: none; stroke: var(--brk); stroke-width: 2; }
 .c-lab { fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .c-b { font-weight: 700; } .c-floor-t { fill: var(--floor); } .c-scen-t { fill: var(--scen); } .c-trans-t { fill: var(--trans); } .c-brk-t { fill: var(--brk); }
@@ -229,7 +233,7 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
       <p class="so" id="so">This tool covers what the contract bills, not what the connection costs, so on its own it cannot test a “pays its own way” claim.</p>
       <h2 class="ct" id="chart-title"><span class="u" title="Monthly charges per kW of billing demand for transmission service and on-peak generation, under Schedule GS-5.">Demand charges</span> owed over the 14-year contract, cumulative</h2>
       <p class="sub" id="chart-sub">Transmission and on-peak generation demand charges only, rates held constant at 2027 levels. Totals computed by gridgap from the filed tariff.</p>
-      <div class="chart" id="chart" role="tabpanel"></div>
+      <div class="chart" id="chart" role="tabpanel" tabindex="0"></div>
       <div class="leg" id="legend" aria-hidden="true"></div>
     </div>
     <div><aside class="side" id="facts" aria-label="Key figures"></aside>
