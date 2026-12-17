@@ -12,7 +12,8 @@ const TEXT = /\.(js|json|html|css|md|txt)$/i;
 const SKIP_DIRS = new Set(['.git', 'node_modules']);
 
 const BANNED = [
-  [/\bgaps?\b/i, 'gap'],
+  // The CSS layout property (gap:, row-gap:, column-gap:) is code, not wording; it is the only exemption.
+  [/\bgaps?\b(?!\s*:)/i, 'gap'],
   [/unallocated gap/i, 'unallocated gap'],
   [/\bexposures?\b/i, 'exposure'],
   [/\bstranded\b/i, 'stranded'],
