@@ -1,8 +1,20 @@
 # gridgap
 
-An open, source-linked engine that takes the filed terms of one large-load tariff and shows, month by month, what a customer's minimum charges, exit obligation and collateral produce under full load, underutilization and termination, and marks what the record leaves undetermined.
+What Dominion Energy Virginia's GS-5 large-load contract bills a data center, computed from the accepted tariff. Runs offline in a browser; every figure links to the tariff page it rests on.
 
-Version 0.1.0. Private prototype. First case: Dominion Energy Virginia, Schedule GS-5 and Terms and Conditions XXVII, as accepted for filing on 14 Oct 2026 and effective 1 Jan 2027.
+![gridgap first screen, light theme: headline, three customer paths, cumulative chart of demand charges over the 14-year contract, and the three key figures](docs/screenshot-1440-light.png)
+
+**Default case, 100 MW:** demand charges of at least **$622,110 per 30 days**, 66% of the $940,600 full-load amount. Full load for 14 years bills $160,340,946.67; the contract floor alone, $106,049,018.00. Leaving after year 5 costs $57,251,186.67 billed plus a **$68,183,256.00 exit fee**, which equals the floor still to accrue.
+
+Record: Schedule GS-5, effective 1 Jan 2027 (tariff Doc. Con. Cen. 261030057) · case PUR-2026-00131, comments due 12 Jan 2027 · default inputs SHA-256 `8d95e8b9b19dfc0c3046bbe76d14ab04e3ed9c075e9032b33c33bbdda33e1818`.
+
+- **Residents and reviewers:** open `index.html`, read the headline and the sentence under the path you pick (full load, half load, or leaving after year 5).
+- **Analysts:** change the case under "Change the case", print the one-page exhibit, or download the evidence JSON (inputs, pages, formulas, results, hash).
+- **Check the arithmetic:** `node --test` (Node 18 or later, no dependencies): 37 tests, golden numbers included.
+
+Code MIT, data CC BY 4.0. **Residual connection cost, and who pays it: UNDETERMINED in the record as of 17 Dec 2026.**
+
+Version 0.1.0. Private prototype. First case: Dominion Energy Virginia, Schedule GS-5 and Terms and Conditions XXVII, as accepted for filing on 14 Oct 2026 and effective 1 Jan 2027. A dark-theme view is in `docs/screenshot-1440-dark.png`.
 
 ## The question, in 60 words
 
@@ -31,9 +43,10 @@ The page does not calculate a contribution in aid of construction (CIAC), and th
 ## Open and test
 
 - **Open:** double-click `index.html`. It runs from disk with no network, no server, no build step, no external scripts, fonts or analytics.
-- **Edit:** change contracted demand (25 MW or more), the underutilization start month and level, the termination month, the credit preset, the ramp, or the 20% reduction notice. Everything recomputes immediately. Editing a filed rate, percentage or the collateral rate turns on a "USER-EDITED INPUTS" banner, and the edited field is recorded as `user_input` with the filed value and page kept beside it, in the evidence file and on the exhibit.
-- **Print:** "Print exhibit" produces one US-letter page: title block, the question, the five outputs per scenario, page-cited inputs, limits, footnotes, inputs SHA-256, engine version and timestamp.
-- **Download:** "Download evidence JSON" saves the inputs with provenance, their SHA-256 (the same hash as the exhibit), the scenario parameters, per-scenario results with all monthly rows, limits and sources.
+- **Read:** pick a path with the three tabs above the chart: full load, half load from month 13, or full load for 5 years then leaving. The chart, the sentence above it and the URL (`#full`, `#half`, `#leave`) follow the tab. "Theme" switches between the system setting, light and dark; the choice is remembered in the browser if storage is available.
+- **Edit:** under "Change the case", change contracted demand (25 MW or more), the underutilization start month and level, the termination month, the credit preset, the ramp, or the 20% reduction notice. Everything recomputes immediately. Editing a filed rate, percentage or the collateral rate turns on an "Edited inputs" banner, marks each affected key figure "computed with edited inputs", and the edited field is recorded as `user_input` with the filed value and page kept beside it, in the evidence file and on the exhibit.
+- **Print:** "Print exhibit" produces one US-letter page, always light: the headline, the question, the chart for the leaving path, the five outputs per scenario, page-cited inputs, limits, footnotes, inputs SHA-256, engine version and timestamp.
+- **Download:** "Download evidence" saves the inputs with provenance, their SHA-256 (the same hash as the exhibit), the scenario parameters, per-scenario results with all monthly rows, limits and sources.
 - **Test:** `node --test` (Node 18 or later; no dependencies). It runs `tests/golden.test.js` against the same `src/engine.js` the page loads, and `tests/wording.test.js` over the whole repository.
 - **After editing the data file:** `node scripts/sync-data.js` regenerates `data/dominion-gs5-2027.js`, the copy the page loads (browsers block `fetch()` of local files). A test fails if the two differ.
 
@@ -41,9 +54,11 @@ The page does not calculate a contribution in aid of construction (CIAC), and th
 
 | Path | What it is |
 |---|---|
-| `index.html` | the page: front-page answer, inputs, scenario tables, monthly table, limits, formulas, provenance |
+| `index.html` | the page: headline, path tabs, chart, key figures, then the case inputs, tables, open questions, monthly rows, limits, formulas, provenance; light and dark themes |
+| `src/chart.js` | the chart: a pure function from engine figures to SVG, also used by the exhibit |
 | `src/engine.js` | the only engine: `buildPeriods`, `ratchet`, `billMonth`, `runScenario`, `summarise`, `validateDeal`, `sha256`, plus exact rational arithmetic |
 | `src/ui.js`, `src/print.css` | page controller and the one-page print exhibit |
+| `docs/screenshot-1440-*.png` | first screen at 1440 px, light and dark |
 | `data/dominion-gs5-2027.json` | every input as `{value, unit, type, source, page, section, quote, note}` |
 | `tests/` | golden numbers, validation, hashing, wording |
 | `docs/sources.md` | the primary-source table with quotes and pages |

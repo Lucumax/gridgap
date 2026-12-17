@@ -81,7 +81,7 @@
     var narrow = !!o.narrow, fs = o.fs || (narrow ? 12 : 15);
     var lh = Math.round(fs * 1.25);
     var W = o.W, H = o.H;
-    var L = narrow ? 46 : 66, R = narrow ? 86 : 250, T = 34, B = 50;
+    var L = narrow ? 46 : 66, R = narrow ? 96 : 250, T = model.view === 'leave' ? 34 : 14, B = 50;
     var pw = W - L - R, ph = H - T - B;
     var term = model.term, view = model.view;
     var full = model.full, floor = model.floor, trans = model.trans, scen = model.scen || null;
@@ -132,9 +132,13 @@
         parts.push('<path d="' + path(seg) + '" class="c-ratchet"/>');
         var mid = seg[Math.floor(seg.length / 2)];
         var ax = X(mid[0]), ay = Y(mid[1]);
-        // label in the empty area above the full-load line, top left; leader down to the segment
-        var tx = L + (narrow ? 6 : 16), ty = T + ph * (narrow ? 0.12 : 0.22);
+        // label above the full-load line, as low as it can sit without crossing it; short leader to the segment
         var tl = narrow ? hf.ratchet.short : hf.ratchet.text;
+        var tx = Math.max(L + 6, ax - 20);
+        var textW = Math.max.apply(null, tl.map(function (t) { return t.length; })) * fs * 0.56;
+        var mEnd = Math.min(term, ((tx + textW - L) / pw) * term);
+        var fullAt = full[Math.min(full.length - 1, Math.ceil(mEnd))][1];
+        var ty = Math.max(T + tl.length * lh, Math.min(ay - 30, Y(fullAt) - 10));
         parts.push('<line x1="' + ax.toFixed(1) + '" y1="' + (ay - 5).toFixed(1) + '" x2="' + tx.toFixed(1) + '" y2="' + (ty + 4).toFixed(1) + '" class="c-leader c-brkc"/>');
         tl.forEach(function (line, i) { parts.push('<text x="' + (tx + 4).toFixed(1) + '" y="' + (ty - (tl.length - 1 - i) * lh).toFixed(1) + '" class="c-lab c-brk-t' + (i === 0 ? ' c-b' : '') + '">' + esc(line) + '</text>'); });
       }
@@ -151,19 +155,21 @@
       // exit-fee label: left of its bracket, or right of the drop line when there is no room
       var leftRoom = bx - L;
       var exA = leftRoom > (narrow ? 60 : 130) ? { x: bx - 8, a: 'end' } : { x: X(lv.mx) + 10, a: 'start' };
-      parts.push('<text x="' + exA.x.toFixed(1) + '" y="' + (Y(lv.total) + lh + 2).toFixed(1) + '" class="c-lab c-brk-t" text-anchor="' + exA.a + '">Exit fee</text>' +
-        '<text x="' + exA.x.toFixed(1) + '" y="' + (Y(lv.total) + 2 * lh + 4).toFixed(1) + '" class="c-lab c-brk-t c-b" text-anchor="' + exA.a + '">' + money(lv.exitFee) + '</text>');
-      parts.push('<text x="' + (X(lv.mx) + 8).toFixed(1) + '" y="' + (Y(lv.floorAtMx) + lh + 4).toFixed(1) + '" class="c-lab c-floor-t">' + money(lv.floorAtMx) + '</text>');
-      var pl = [money(lv.paid)].concat(lv.paidNote);
-      var plTop = Y(lv.paid) - 4 - pl.length * lh, exBottom = Y(lv.total) + 2 * lh + 10;
-      if (!narrow && X(lv.mx) - L > 190 && (exA.a === 'start' || plTop > exBottom)) {
-        pl.forEach(function (line, i) {
-          parts.push('<text x="' + (X(lv.mx) - 24).toFixed(1) + '" y="' + (Y(lv.paid) - 4 - (pl.length - 1 - i) * lh).toFixed(1) + '" class="c-lab c-scen-t" text-anchor="end">' + esc(line) + '</text>');
-        });
-      }
+      var exY = Y(lv.total) - 8;
+      parts.push('<text x="' + exA.x.toFixed(1) + '" y="' + (exY - lh).toFixed(1) + '" class="c-lab c-brk-t" text-anchor="' + exA.a + '">Exit fee</text>' +
+        '<text x="' + exA.x.toFixed(1) + '" y="' + exY.toFixed(1) + '" class="c-lab c-brk-t c-b" text-anchor="' + exA.a + '">' + money(lv.exitFee) + '</text>');
+      parts.push('<text x="' + (X(lv.mx) + 8).toFixed(1) + '" y="' + (Y(lv.floorAtMx) + lh + 4).toFixed(1) + '" class="c-lab c-floor-t">' + esc(narrow ? money(lv.floorAtMx) : model.names.floorAtMx + ' ' + money(lv.floorAtMx)) + '</text>');
+      // billed while served: under the bracket top, beside the drop line; full note when it fits, the amount alone otherwise
+      var room2 = Y(lv.paid) - 4 - (Y(lv.total) + 6);
+      var pl = room2 >= 3 * lh && !narrow ? [money(lv.paid)].concat(lv.paidNote) : room2 >= lh ? [money(lv.paid) + (narrow ? '' : ' billed')] : [];
+      var plX = exA.a === 'end' ? bx - 8 : X(lv.mx) + 10;
+      pl.forEach(function (line, i) {
+        parts.push('<text x="' + plX.toFixed(1) + '" y="' + (Y(lv.paid) - 4 - (pl.length - 1 - i) * lh).toFixed(1) + '" class="c-lab c-scen-t' + (i === 0 ? ' c-b' : '') + '" text-anchor="' + exA.a + '">' + esc(line) + '</text>');
+      });
       var midB = (lv.floorAtMx + lv.floorEnd) / 2;
       if (narrow) {
-        parts.push('<text x="' + (bx2 - 10).toFixed(1) + '" y="' + (Y(midB) + 4).toFixed(1) + '" class="c-lab c-brk-t c-b" text-anchor="end">' + (lv.equal ? '= ' : '') + money(lv.floorEnd - lv.floorAtMx) + '</text>');
+        parts.push('<text x="' + (bx2 - 10).toFixed(1) + '" y="' + (Y(midB) - 2).toFixed(1) + '" class="c-lab c-brk-t c-b" text-anchor="end">' + money(lv.floorEnd - lv.floorAtMx) + '</text>' +
+          (lv.equal ? '<text x="' + (bx2 - 10).toFixed(1) + '" y="' + (Y(midB) - 2 + lh).toFixed(1) + '" class="c-lab c-brk-t" text-anchor="end">= exit fee</text>' : ''));
       } else {
         addLabel(Y(midB), model.names.bracket.concat([money(lv.floorEnd - lv.floorAtMx)], lv.equal ? ['= the exit fee'] : []), 'c-brk-t', null);
       }
@@ -171,15 +177,16 @@
 
     // right-hand labels for line ends
     var endLab = function (name, value, cls, bold) {
-      var lines = narrow ? [money(value)] : (Array.isArray(name) ? name.slice(0, -1).concat([name[name.length - 1] + ' ' + money(value)]) : [name + ' ' + money(value)]);
+      var lines = narrow ? [name, money(value)] : (Array.isArray(name) ? name.slice(0, -1).concat([name[name.length - 1] + ' ' + money(value)]) : [name + ' ' + money(value)]);
       addLabel(Y(value), lines, cls + (bold ? ' c-b' : ''), Y(value));
     };
-    if (view === 'full') endLab(model.names.full, endOf(full), 'c-scen-t', true);
-    else endLab(model.names.full, endOf(full), '', false);
-    if (view === 'half' && scen) endLab(model.names.scen, endOf(scen), 'c-scen-t', true);
-    if (view === 'leave' && lv) endLab(model.names.scen, lv.total, 'c-scen-t', true);
-    endLab(model.names.floor, endOf(floor), 'c-floor-t', false);
-    endLab(model.names.trans, endOf(trans), 'c-trans-t', false);
+    var nm = function (k) { return narrow ? model.names.short[k] : model.names[k]; };
+    if (view === 'full') endLab(nm('full'), endOf(full), 'c-scen-t', true);
+    else endLab(nm('full'), endOf(full), '', false);
+    if (view === 'half' && scen) endLab(nm('scen'), endOf(scen), 'c-scen-t', true);
+    if (view === 'leave' && lv) endLab(nm('scen'), lv.total, 'c-scen-t', true);
+    endLab(nm('floor'), endOf(floor), 'c-floor-t', false);
+    endLab(nm('trans'), endOf(trans), 'c-trans-t', false);
 
     spread(labels, T - lh, T + ph + B - lh).forEach(function (it) {
       var first = it.top + lh * 0.8;

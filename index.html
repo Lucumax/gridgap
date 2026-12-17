@@ -25,7 +25,7 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #121417; --surface: #1B1F24; --ink: #E8EAED; --muted: #A9B0BA; --rule: #3A414B; --rule-2: #2A3038; --edge: #6B7380;
-    --full: #9AA3AE; --floor: #3DD6A8; --scen: #56B4E9; --trans: #C9A3E0; --brk: #E69F00; --focus: #8AB4F8;
+    --full: #9AA3AE; --floor: #6FD58C; --scen: #56B4E9; --trans: #C9A3E0; --brk: #E69F00; --focus: #8AB4F8;
     --chip-bg: #262C34; --chip-ink: #C9CED6; --det-bg: #1F242B;
     --due-bg: #2E2414; --due-line: #6B5226; --due-ink: #F2C27A;
     --tab-on: #1E3346; --warn-bg: #2E2414; --warn-ink: #F2C27A; --err-bg: #3A1D1D; --err-ink: #F4B4AE;
@@ -34,7 +34,7 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #121417; --surface: #1B1F24; --ink: #E8EAED; --muted: #A9B0BA; --rule: #3A414B; --rule-2: #2A3038; --edge: #6B7380;
-  --full: #9AA3AE; --floor: #3DD6A8; --scen: #56B4E9; --trans: #C9A3E0; --brk: #E69F00; --focus: #8AB4F8;
+  --full: #9AA3AE; --floor: #6FD58C; --scen: #56B4E9; --trans: #C9A3E0; --brk: #E69F00; --focus: #8AB4F8;
   --chip-bg: #262C34; --chip-ink: #C9CED6; --det-bg: #1F242B;
   --due-bg: #2E2414; --due-line: #6B5226; --due-ink: #F2C27A;
   --tab-on: #1E3346; --warn-bg: #2E2414; --warn-ink: #F2C27A; --err-bg: #3A1D1D; --err-ink: #F4B4AE;
@@ -49,7 +49,7 @@ a { color: var(--scen); }
 /* header */
 .bar { display: flex; align-items: center; gap: 10px 14px; padding: 12px 40px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
 .wm { font: 600 25px/1 var(--serif); }
-.rec { color: var(--muted); font-size: 14px; flex: 1 1 auto; border-left: 1px solid var(--rule); padding-left: 14px; min-width: 0; }
+.rec { color: var(--muted); font-size: 14px; flex: 1 1 0; border-left: 1px solid var(--rule); padding-left: 14px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .due { background: var(--due-bg); border: 1px solid var(--due-line); color: var(--due-ink); border-radius: 999px; padding: 4px 12px; font-size: 14px; white-space: nowrap; text-decoration: none; }
 .due:hover { text-decoration: underline; }
 .btn { font: 14px/1.2 var(--sans); border: 1px solid var(--edge); border-radius: 6px; padding: 7px 12px; background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; min-height: 36px; }
@@ -61,7 +61,8 @@ a { color: var(--scen); }
 /* hero */
 h1 { font: 400 clamp(20px, 0.35rem + 1.15vw, 26px)/1.36 var(--serif); margin: 14px 40px 12px; max-width: 1500px; }
 h1 b { font-weight: 700; }
-h1 a, .tot a, .fact a.num { color: inherit; text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: var(--edge); }
+h1 a, .tot a, .fact a.num { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
+h1 a:hover, .tot a:hover, .fact a.num:hover, h1 a:focus-visible, .tot a:focus-visible, .fact a.num:focus-visible { border-bottom-color: var(--scen); }
 .u { text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: var(--edge); cursor: help; }
 .hero { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 0 34px; padding: 0 40px 24px; }
 .left { display: flex; flex-direction: column; min-width: 0; }
@@ -106,6 +107,11 @@ summary { cursor: pointer; color: var(--scen); font-size: 14px; margin: 2px 0 6p
 .src { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; }
 .chip { background: var(--chip-bg); border-radius: 999px; padding: 2px 10px; color: var(--chip-ink); white-space: nowrap; }
 .chip.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.fact.other .big, .fact.other > p:not(.if) { opacity: .72; }
+.if { font-size: 14px; color: var(--muted); margin: 0 0 2px !important; }
+.linkbtn { font: inherit; color: var(--scen); background: none; border: 0; padding: 0 0 0 6px; cursor: pointer; text-decoration: underline; min-height: 24px; }
+.h1x .short, h1 .short { display: none; }
+.actions2 { display: none; gap: 8px; margin-top: 16px; }
 
 /* lower sections */
 .sec { padding: 28px 40px 6px; border-top: 1px solid var(--rule); }
@@ -179,11 +185,14 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
   .so { order: 10; margin-top: 12px; }
   .tabs button { font-size: 14px; padding: 8px 10px; }
   .tabs .long { display: none; } .tabs .short { display: inline; }
+  h1 .long { display: none; } h1 .short { display: inline; }
+  h1 { font-size: 19px; }
 }
 @media (max-width: 480px) {
   .wm { font-size: 22px; }
   .bar { gap: 8px; padding-top: 10px; padding-bottom: 10px; }
   .bar .btn.opt { display: none; }
+  .actions2 { display: flex; flex-wrap: wrap; }
   #btn-theme { order: 2; margin-left: auto; min-height: 32px; padding: 5px 10px; }
   .due { order: 3; font-size: 13px; white-space: normal; flex: 1 1 100%; text-align: center; }
   .tabs button { font-size: 13px; padding: 8px 8px; }
@@ -198,7 +207,7 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
   <span class="wm">gridgap</span>
   <span class="rec" id="rec">Dominion Energy Virginia · GS-5 · effective 1 Jan 2027</span>
   <a class="due" id="due" target="_blank" rel="noopener">Comments due 12 Jan 2027 · PUR-2026-00131</a>
-  <button type="button" class="btn" id="btn-theme" aria-label="Colour theme: follows the system">Theme: Auto</button>
+  <button type="button" class="btn" id="btn-theme" aria-label="Colour theme: follows the system">Theme: System</button>
   <button type="button" class="btn opt" id="btn-print">Print exhibit</button>
   <button type="button" class="btn opt" id="btn-download" title="A JSON file with every input, its type and page, the formulas, and the results, with a SHA-256 hash">Download evidence</button>
 </header>
@@ -221,8 +230,19 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
       <div class="chart" id="chart" role="tabpanel"></div>
       <div class="leg" id="legend" aria-hidden="true"></div>
     </div>
-    <aside class="side" id="facts" aria-label="Key figures"></aside>
+    <div><aside class="side" id="facts" aria-label="Key figures"></aside>
+    <div class="actions2"><button type="button" class="btn" id="btn-print-2">Print exhibit</button><button type="button" class="btn" id="btn-download-2">Download evidence</button></div></div>
   </div>
+
+  <section class="sec" id="numbers">
+    <h2>The numbers</h2>
+    <p class="sub">Exact to the cent. Each figure opens the tariff page it rests on; the grey chips list every page used.</p>
+    <div class="cards" id="answers" aria-live="polite"></div>
+    <h3>By path</h3>
+    <div class="tbl-wrap"><table id="tbl-scenarios"></table></div>
+    <h3>Transmission only</h3>
+    <div class="tbl-wrap"><table id="tbl-transmission"></table></div>
+  </section>
 
   <section class="sec" id="case">
     <h2>Change the case</h2>
@@ -249,16 +269,6 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
       <label class="f">Collateral, $ per MVA<input type="number" id="in-coll" step="any"><span class="hint">filed 1,500,000, tariff p. 4</span></label>
       <div class="form-actions"><button type="button" class="btn" id="btn-reset">Back to the filed case</button></div>
     </form>
-  </section>
-
-  <section class="sec" id="numbers">
-    <h2>The numbers</h2>
-    <p class="sub">Exact to the cent. Each figure opens the tariff page it rests on; the grey chips list every page used.</p>
-    <div class="cards" id="answers" aria-live="polite"></div>
-    <h3>By path</h3>
-    <div class="tbl-wrap"><table id="tbl-scenarios"></table></div>
-    <h3>Transmission only</h3>
-    <div class="tbl-wrap"><table id="tbl-transmission"></table></div>
   </section>
 
   <section class="sec" id="open">
