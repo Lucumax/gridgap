@@ -1,0 +1,51 @@
+# Primary sources
+
+Read on 17 Dec 2026. Page numbers are PDF page numbers of each file. The GS-5 rate pages (167 and 168) were rendered as images and read from the images, because the PDF text layer displaces the column labels. Quotes are transcribed from the page; obvious OCR errors in the text layer (for example "xxvn" for "XXVII") are corrected.
+
+| Key | Document | Link | SHA-256 of the file read |
+|---|---|---|---|
+| T | Virginia Electric and Power Company, revised terms and conditions, rate schedules and riders; compliance filing in Case No. PUR-2025-00058, filed 5 Oct 2026, accepted for filing 14 Oct 2026; Doc. Con. Cen. 261030057; 247 pages | <https://www.scc.virginia.gov/docketsearch/DOCS/8f5h01%21.PDF> | `36e64f9cd9a2e31cb4182f8a03325237e9a55a59623d037058ec3c578341a1be` |
+| O | Virginia State Corporation Commission, Final Order, Case No. PUR-2025-00058, 25 Nov 2025; Doc. Con. Cen. 251140150; 30 pages | <https://npr.brightspotcdn.com/b6/ac/706130b64d2b8eee6a9832b97e48/20251125-virginiascc-dominionenergyruling.pdf> | `f51492f37508b36cf93e0e3432b7f1067f75bdb24204a27e82cd30b2977fd09e` |
+| N | Virginia State Corporation Commission, Order for Notice and Comment, Case No. PUR-2026-00131, 24 Nov 2026; Doc. Con. Cen. 261180167; 11 pages | <https://www.scc.virginia.gov/docketsearch/DOCS/8fy601%21.PDF> | `2791d79f268ebda5ec9248964d3f7d98feed9a27636bd8ebcc08f9e45b01a147` |
+
+## Findings with quotes
+
+| Term | Finding | Quote | Cite |
+|---|---|---|---|
+| Acceptance | SCC Division of Public Utility Regulation letter of 14 Oct 2026; Dominion cover letter of 5 Oct 2026 filed under the Final Order | "The revised terms and conditions, rate schedules and riders have been reviewed and are accepted for filing" | T p. 1 (cover letter p. 2) |
+| Effective date | usage on and after 1 Jan 2027 | "This Filing Effective For Usage On and After 01-01-27." | T, footer of every sheet (e.g. p. 3) |
+| Applicability | contracted demand of 25 MW or more, or measured 25 MW or more in 3 of the current and previous 11 billing months; Schedules 6, 6TS, 10, GS-3, GS-4, GS-5, MBR, SCR | "original contracted demand is equal to or exceeds 25 MW, or (ii) maximum measured demand is equal to or exceeds 25 MW, with such usage occurring for at least three billing months, of the current and previous eleven billing months" | T p. 3, XXVII.A |
+| Minimum demand basis | 85% (distribution and transmission), 60% (generation) of kVA capacity | "Minimum demands will be (i) for Distribution and Transmission, 85% of the kVA capacity of the normal facilities required to serve the Customer's projected load as specified in the Customer's ESA and (ii) for Generation, 60% of the kVA capacity" | T p. 4, XXVII.C |
+| Minimums after the term | continue if service continues | "If the Customer continues to take service after the conclusion of the Contract Term per XXVII.E., below, the minimum demand charges shall continue." | T p. 4, XXVII.C |
+| Collateral | $1.5 million per MVA; 70% exemption | "collateral in the amount of $1.5 million per MVA of contracted for capacity ('Collateral Requirement')"; "shall be exempt of 70% of the Collateral Requirement" | T p. 4, XXVII.D.1 |
+| Collateral forms | parental guaranty, letter of credit (A-/A3 bank, 360-day terms), surety bond, cash with interest | "Such security must be issued for a minimum term of 360 days." | T p. 5, XXVII.D.3 |
+| Collateral (order) | per MW in the order | "(1) $1.5 million/MW; (2) a reduction up to 70% based on the customer's established credit" | O p. 25 |
+| Release | 1/14 each contract year | "At the end of each year of the Customer's 14 year contract term, the Company will release 1/14 of the collateral requirement each year throughout the contract term." | T p. 6, XXVII.D.6 |
+| Term and ramp | 14 years; ramp up to 4 years, 20% a year minimum | "the initial contract term shall be 14 years. The Customer will have the choice of either a load ramp not to exceed four years (with a minimum annual ramp of 20%) or 100% of capacity at time of connection." | T p. 6, XXVII.E.1; also p. 172, GS-5 XII |
+| One-time reduction | up to 20% on 36 months' notice, no exit fee on that reduction | "Upon a 36 month notice to the Company, the Customer will have the right to a one-time reduction of its contract capacity by up to 20% of the original contract capacity without the requirement to pay the exit fee per XXVII.E.4., below, on such reduction." | T p. 7, XXVII.E.3.a |
+| Further reduction | up to 30% more, separate non-concurrent notice, at least 25 MW remaining, another High Load Customer assumes it | "Another High Load Customer(s), served from the specific infrastructure built to serve the original contracted capacity, must be willing to contract for the capacity reduction" | T p. 7, XXVII.E.3.b |
+| Reduction constraint | not below maximum measured demand over the notice period | "Such reduction ... cannot result in the Customer's contract capacity after reduction being less than its maximum measured demand over the 36 month notice period." | T p. 7, XXVII.E.3.c |
+| Exit fee | remaining minimum charges at rates in effect at termination | "The exit fee shall be calculated as the nominal value of the remaining minimum charges for the terminated/reduced capacity determined using applicable rates in effect at the time of the termination/reduction." | T p. 8, XXVII.E.4, first paragraph |
+| Minimum contract exit fee | after a 20% reduction | "For a Customer that has exercised its right to a one-time reduction of its contract demand described in Section XXVII.E.3.a., a minimum contract exit fee shall apply irrespective of the initial contract term and shall be calculated as the difference between (i) the nominal demand charge payments by the Customer and (ii) the sum of the following: a. The total nominal minimum charges calculated based on the original contract demand and the applicable rates in effect in each billing period up until the earlier of the initial contract term or the time of the termination; and either b. ... c. ..." | T p. 8, XXVII.E.4, second paragraph |
+| On-peak generation demand rate | transmission voltage $7.096 per kW (secondary $7.568, primary $7.246); PJM Purchased Capacity Expense $1.372 per kW at transmission voltage | "3) Transmission Service Voltage @ $7.096 per kW" | T p. 167, GS-5 II.B.1.a-b (image-checked) |
+| Off-peak generation demand | $0.395 per kW; not modelled | "All Off-Peak kW ES Demand @ $0.395 per kW" | T p. 167, GS-5 II.B.2 |
+| Transmission demand rate | transmission voltage $2.310 per kW (secondary $2.277, primary $2.371) | "c. Transmission Service Voltage @ $2.310 per kW" | T p. 168, GS-5 II.B.3 (image-checked) |
+| Other charges not modelled | basic customer charge $457.16 per billing month; distribution demand; rkVA $0.546; kWh charges; riders | "Basic Customer Charge $457.16 per billing month." | T pp. 166, 168 |
+| On-peak hours | Jun-Sep 10:00-22:00 weekdays; Oct-May 07:00-22:00 weekdays | "For the period of June 1 through September 30, 10 a.m. to 10 p.m., Mondays through Fridays." | T p. 168, GS-5 III.A |
+| Distribution demand | billed only below 69 kV | "Distribution Demand shall be billed only where the normal service delivery voltage is less than 69 kV." | T p. 169, GS-5 IV.A |
+| Transmission billing demand | highest of measured on-peak kW, 75% Jun-Sep ratchet over the preceding 11 months, 85% of contracted demand | "Seventy-five percent of the highest kW of demand at this location as determined under Paragraph VI.A.1., above, during the billing months of June through September of the preceding 11 billing months"; "Eighty-five percent of the Customer's contracted demand." | T p. 169, GS-5 VI.A |
+| On-peak generation billing demand | same three-way highest-of with 60% floor | "Sixty percent of the Customer's contracted demand." | T pp. 169-170, GS-5 VI.B.1 |
+| PJM capacity billing demand | measured or ratchet only, no contractual floor | "The kW of On-Peak Generation Demand billed under Paragraph II.B.1.b. will be the higher of Paragraph VI.B.1.a. or VI.B.1.b." | T p. 170, GS-5 VI.B.2 |
+| Proration | days / 30 | "will each be multiplied by the actual number of days in the billing period and divided by 30" | T p. 171, GS-5 VII |
+| Transmission voltage customer | 69 kV or above | "A transmission voltage Customer is any Customer whose delivery voltage is 69 kV or above" | T p. 172, GS-5 X.A |
+| Exit-fee ratemaking | deferred | "the Commission does not herein address how revenues from exit fees shall be treated in future rate proceedings; as recommended by Staff, in future biennial reviews Dominion shall report on all exit fee payments received" | O p. 24, fn. 97 |
+| Who absorbs any residual | neither document says | (absence) | T, O |
+| CIAC proposal | Dominion's 29 Oct 2026 application: CIAC for direct-connect transmission facilities, net of a credit for expected transmission revenues | "require qualifying large-load customers ... to provide contributions in aid of construction ('CIAC') for 'direct connect' transmission facilities ... net of a credit for expected transmission revenues" | N p. 1 |
+| CIAC threshold and credit basis | 100 MW or greater; 14-year period at an 85% minimum | "apply prospectively to Large-Load Customers with a load of 100 megawatts or greater"; "the revenue credit would be calculated net of transmission revenue using a 14-year period utilizing an 85% minimum transmission revenue to align with GS-5 class conditions" | N p. 2 |
+| CIAC exceptions and sharing | no CIAC where the customer is not the but-for cause; equal sharing among multiple customers | "Dominion proposes equal cost sharing of any necessary CIAC if a new transmission facility is built to serve multiple Large Load Customers." | N p. 2 |
+| O&M and property tax charge | 0.093% of the CIAC per month | "a monthly charge paid under the customer's agreement for electric service of 0.093% of the CIAC the customer paid" | N p. 3 |
+| Comments due | 12 Jan 2027 | "On or before January 12, 2027, any interested person may submit comments on the Application" | N p. 8, Ordering Paragraph 8 |
+
+## Unverified
+
+Any signed ESA or construction letter; collateral collectibility in practice; whether later filings supersede these sheets before 1 Jan 2027; appeal outcomes; any project's actual connection cost.

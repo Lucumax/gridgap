@@ -1,0 +1,191 @@
+# gridgap
+
+An open, source-linked engine that takes the filed terms of one large-load tariff and shows, month by month, what a customer's minimum charges, exit obligation and collateral produce under full load, underutilization and termination, and marks what the record leaves undetermined.
+
+Version 0.1.0. Private prototype. First case: Dominion Energy Virginia, Schedule GS-5 and Terms and Conditions XXVII, as accepted for filing on 14 Oct 2026 and effective 1 Jan 2027.
+
+## The question, in 60 words
+
+Dominion proposes to credit "expected transmission revenues", computed over 14 years at the GS-5 85% transmission minimum, against the connection cost a 100 MW customer would contribute (PUR-2026-00131, comments due 12 Jan 2027). Under the accepted GS-5 rates, what is that transmission floor worth, how does it move at half load or exit in year 5, and what remains unknown?
+
+## The answer for the default deal
+
+100 MW contracted demand, 100 MVA at unity power factor, transmission voltage, ESA starting 1 Jan 2027, no ramp, two base demand components, nominal and undiscounted, rates held constant.
+
+| | Result | Filed basis (tariff PDF pages) |
+|---|---:|---|
+| Transmission floor, per 30 days | $196,350.00 | 85,000 kW x $2.310 (pp. 168, 169) |
+| Transmission floor, per 365 days | $2,388,925.00 ($23,889.25 per MW) | p. 171 proration |
+| Transmission floor, 14-year term (5,114 days) | **$33,471,130.00** | p. 6 term |
+| Full-load transmission revenue, same term | $39,377,800.00 | p. 168 |
+| Half load from month 13: total billed demand charges | $110,789,691.67 (full load: $160,340,946.67) | pp. 167-171 |
+| Half load from month 13: demand-charge revenue difference versus full load | $49,551,255.00, including $865,712.00 kept by the summer ratchet in Jan-Aug 2028 | p. 169 ratchet |
+| Service ends after month 60: remaining transmission floor | $21,519,960.00 | p. 8 |
+| Service ends after month 60: contractual exit obligation (both components) | **$68,183,256.00** | p. 8, XXVII.E.4 |
+| Collateral then held | $96,428,571.43 (no exemption) or $28,928,571.43 (70% exemption) | pp. 4, 6 |
+| Unsecured exit obligation, assuming collateral is collectible | $0.00 or $39,254,684.57 | pp. 4, 6, 8 |
+| Residual infrastructure cost and allocation | **UNDETERMINED in the record as of 17 Dec 2026** | neither document assigns it; order p. 24, fn. 97 |
+
+The page does not calculate a contribution in aid of construction (CIAC). It gives the revenue side of the proposed credit from the filed sheets, and a labelled list of what the record does not yet contain: the connection cost itself; whether the credit would be applied to floor revenue or to expected actual revenue; whether exit-fee receipts offset anything (the Final Order defers their ratemaking treatment); the signed ESA terms; and who bears any residual.
+
+## Open and test
+
+- **Open:** double-click `index.html`. It runs from disk with no network, no server, no build step, no external scripts, fonts or analytics.
+- **Edit:** change contracted demand, the underutilization start month and level, the termination month, the credit preset, the ramp, or the 20% reduction notice. Everything recomputes immediately. Editing a filed rate or percentage turns on a "USER-EDITED INPUTS" banner.
+- **Print:** "Print exhibit" produces one US-letter page: title block, the question, the five outputs per scenario, page-cited inputs, limits, footnotes, inputs SHA-256, engine version and timestamp.
+- **Download:** "Download evidence JSON" saves the inputs with provenance, their SHA-256 (the same hash as the exhibit), the scenario parameters, per-scenario results with all monthly rows, limits and sources.
+- **Test:** `node --test` (Node 18 or later; no dependencies). It runs `tests/golden.test.js` against the same `src/engine.js` the page loads, and `tests/wording.test.js` over the whole repository.
+- **After editing the data file:** `node scripts/sync-data.js` regenerates `data/dominion-gs5-2027.js`, the copy the page loads (browsers block `fetch()` of local files). A test fails if the two differ.
+
+## Files
+
+| Path | What it is |
+|---|---|
+| `index.html` | the page: front-page answer, inputs, scenario tables, monthly table, limits, formulas, provenance |
+| `src/engine.js` | the only engine: `buildPeriods`, `ratchet`, `billMonth`, `runScenario`, `summarise`, `validateDeal`, `sha256`, plus exact rational arithmetic |
+| `src/ui.js`, `src/print.css` | page controller and the one-page print exhibit |
+| `data/dominion-gs5-2027.json` | every input as `{value, unit, type, source, page, section, quote, note}` |
+| `tests/` | golden numbers, validation, hashing, wording |
+| `docs/sources.md` | the primary-source table with quotes and pages |
+| `docs/review-log.md` | review findings and how each was resolved |
+
+## Data model and provenance legend
+
+Every field in `data/dominion-gs5-2027.json` carries a `type`:
+
+- **filed**: read in the accepted tariff, the Final Order or the PUR-2026-00131 notice. Must carry `source` and `page`.
+- **interpretation**: a reading of a filed clause that could be read otherwise.
+- **assumed**: set by this tool (unity power factor, constant rates, nominal dollars).
+- **user_input**: a deal term the reader edits.
+
+The engine refuses to run if any field lacks a `type`, or if a `filed` field lacks a `source` or `page`. Page numbers are PDF page numbers of the source file. The page and the exhibit print the type and page beside every input; every number on the front page links to the PDF page it rests on.
+
+## Formulas
+
+For billing month m (1 to 168, calendar months from the ESA start) with d<sub>m</sub> days, contracted demand C<sub>m</sub> in kW (equal to kVA at unity power factor) and measured on-peak demand A<sub>m</sub>:
+
+```
+Rch_m = 0.75 x max(A_j : j in m-11 .. m-1, calendar month of j in Jun-Sep; 0 if none)
+BT_m  = max(A_m, Rch_m, 0.85 x C_m)                  transmission billing demand
+BG_m  = max(A_m, Rch_m, 0.60 x C_m)                  on-peak generation billing demand
+D_m   = (2.310 x BT_m + 7.096 x BG_m) x d_m / 30     demand charges
+Min_m(C) = (0.85 x 2.310 + 0.60 x 7.096) x C x d_m / 30
+```
+
+Scenarios:
+
+- **S0 full load:** A<sub>m</sub> = C<sub>m</sub>.
+- **S1 underutilization:** A<sub>m</sub> = C<sub>m</sub> before month m<sub>u</sub>, then u x C (defaults 13 and 50%). Measured demand is set by the scenario, independently of any contractual reduction.
+- **S1b:** S1 plus the one-time 20% reduction, notice served in a chosen month (default 13) and effective 36 months later. The engine refuses the reduction if the reduced capacity is below the maximum measured demand over the notice period (tariff p. 7, XXVII.E.3.c).
+- **S2 termination:** full load through month m<sub>x</sub> (default 60), then service ends. Exit obligation E = sum of Min<sub>m</sub>(C<sub>m</sub>) for m > m<sub>x</sub> at the rates in effect at termination (constant here). Collateral held K = $1.5 million per MVA x MVA x (1 - exemption) x (14 - floor(m<sub>x</sub>/12)) / 14.
+
+Outputs per scenario, in nominal dollars:
+
+1. **Demand-charge revenue difference versus full load:** S0 total minus the scenario's billed total. A difference in billed revenue. Not a cost.
+2. **Contractual exit obligation:** S2: E. S1b: the minimum contract exit fee of XXVII.E.4, second paragraph, read as max(0, original-demand minimum charges over the term minus demand charges billed), labelled **interpretation**. Otherwise "not triggered".
+3. **Available collateral:** K, with the credit preset shown.
+4. **Unsecured exit obligation:** max(0, E - K), assuming collateral is collectible.
+5. **Residual infrastructure cost and allocation:** always the text UNDETERMINED, never a number.
+
+Arithmetic is exact: every amount is a rational number held as two BigInts and rounded to cents only for display. Tests assert to within $0.01.
+
+## The Dominion record
+
+| Term | Finding | Source |
+|---|---|---|
+| Acceptance | revised terms, schedules and riders "accepted for filing" 14 Oct 2026; effective for usage on and after 1 Jan 2027 | tariff p. 1; sheet footers |
+| Applicability | contracted demand of 25 MW or more, or measured 25 MW or more in 3 of 12 billing months | tariff p. 3, XXVII.A |
+| Minimum demand basis | 85% (distribution and transmission) and 60% (generation) of the kVA capacity of the normal facilities in the ESA | tariff p. 4, XXVII.C |
+| Collateral | $1.5 million per MVA of contracted capacity; 70% exemption for BBB-/Baa3, a Parental Guaranty, or Liquidity above 10 times the requirement | tariff p. 4, XXVII.D.1 |
+| Collateral (order) | $1.5 million/MW | order p. 25 |
+| Release | 1/14 of the requirement at the end of each contract year | tariff p. 6, XXVII.D.6 |
+| Term and ramp | 14 years; ramp up to 4 years at 20% a year minimum, or 100% at connection | tariff p. 6, XXVII.E.1 |
+| Reductions | one-time 20% on 36 months' notice with no exit fee on it; a further 30% only with reassignment; never below maximum measured demand over the notice period | tariff p. 7, XXVII.E.3 |
+| Exit fee | nominal value of the remaining minimum charges at rates in effect at termination | tariff p. 8, XXVII.E.4 |
+| Minimum contract exit fee | after a 20% reduction: original-demand minimum charges less nominal demand charge payments | tariff p. 8, XXVII.E.4, second paragraph |
+| Transmission demand rate | $2.310 per kW per 30 days, transmission voltage | tariff p. 168, GS-5 II.B.3.c |
+| On-peak generation demand rate | $7.096 per kW per 30 days, transmission voltage (PJM capacity $1.372 stated separately) | tariff p. 167, GS-5 II.B.1 |
+| Billing determinants | highest of measured on-peak kW, 75% of the highest Jun-Sep kW in the preceding 11 months, and 85% (transmission) or 60% (generation) of contracted demand | tariff pp. 169-170, GS-5 VI |
+| Proration | demand charges multiplied by actual days and divided by 30 | tariff p. 171, GS-5 VII |
+| Distribution demand | billed only below 69 kV | tariff p. 169, GS-5 IV.A |
+| Exit-fee ratemaking | deferred to future biennial reviews | order p. 24, fn. 97 |
+| CIAC proposal | 100 MW threshold; credit for expected transmission revenues over 14 years at an 85% minimum; comments due 12 Jan 2027 | PUR-2026-00131 notice pp. 2, 8 |
+
+Full quotes are in `docs/sources.md`. Source documents:
+
+- Tariff, Doc. Con. Cen. 261030057, 247 pp.: <https://www.scc.virginia.gov/docketsearch/DOCS/8f5h01%21.PDF>
+- Final Order, Case No. PUR-2025-00058, Doc. Con. Cen. 251140150: <https://npr.brightspotcdn.com/b6/ac/706130b64d2b8eee6a9832b97e48/20251125-virginiascc-dominionenergyruling.pdf>
+- Order for Notice and Comment, PUR-2026-00131, Doc. Con. Cen. 261180167: <https://www.scc.virginia.gov/docketsearch/DOCS/8fy601%21.PDF>
+
+## Golden numbers
+
+All pass in `tests/golden.test.js`.
+
+| # | Case | Expected |
+|---|---|---:|
+| F1 | 30-day period, full demand, 100,000 kW | $940,600.00 |
+| F2 | 30-day, measured 50,000 kW, no prior summer peak | $622,110.00 |
+| F3 | 30-day, measured 50,000 kW after a 100,000 kW summer peak | $728,550.00 (F3 - F2 = $106,440.00) |
+| F4 | floor per MW over 365 days; full-load equivalent | $75,690.05; $114,439.67 |
+| F5 | Jan 2027; Feb 2027; CY2027; CY2027 floor | $971,953.33; $877,893.33; $11,443,966.67; $7,569,005.00 |
+| F6 | S0 full load, 5,114 days | $160,340,946.67 |
+| F7 | S1 half load from month 13: billed; difference; CY2028; ratchet Jan-Aug 2028 | $110,789,691.67; $49,551,255.00; $8,455,454.00; $865,712.00 |
+| F8 | S1b, notice served at signing | **refused** under XXVII.E.3.c (see below) |
+| F8 (re-derived) | S1b, notice served in month 13, reduction from month 49: billed; difference; minimum contract exit fee (interpretation) | $97,367,352.00; $62,973,594.67; $8,681,666.00 |
+| F9 | S2 after month 60: billed; difference; exit obligation | $57,251,186.67; $103,089,760.00; $68,183,256.00 |
+| F10 | S2 collateral held and unsecured, no exemption / 70% exemption | $96,428,571.43 and $0.00 / $28,928,571.43 and $39,254,684.57 |
+| F11 | transmission floor: 30 d; 365 d; term; full-load term; remaining after month 60 | $196,350.00; $2,388,925.00; $33,471,130.00; $39,377,800.00; $21,519,960.00 |
+| G1-G6 | regression fixtures at illustrative rates $4.00 and $5.00, 168 periods of 30 days | as in the spec, G3 corrected |
+
+**F8 divergence from the build spec.** The spec's F8 served the 20% reduction notice at signing (months 1-36 notice period) while measured demand was 100,000 kW in months 1-12. Tariff p. 7, XXVII.E.3.c forbids a reduction below the maximum measured demand over the notice period, so 80,000 kW is not available. The tariff governs: the engine refuses that case, a test asserts the refusal, and F8 is re-derived with the notice served in month 13, when demand falls to 50,000 kW. The spec's arithmetic for the refused case still reproduces ($96,026,220.33 billed, $10,022,797.67 fee) and is recorded in `docs/review-log.md`.
+
+## Limits
+
+- Two base demand components only: transmission demand and on-peak generation demand. Not included: PJM capacity, off-peak generation demand, kWh charges, rkVA, the basic customer charge, riders.
+- Rates held constant at 1 Jan 2027 levels.
+- Unity power factor: 1 MW = 1 MVA. The tariff states minimums and collateral on kVA capacity.
+- Nominal, undiscounted dollars.
+- Contractual floors and billed revenue only. These are not costs.
+- No ESA or construction-letter terms are modelled; none were available.
+- The minimum contract exit fee arithmetic (tariff p. 8, XXVII.E.4, second paragraph) is an interpretation.
+- The summer ratchet uses only the scenario's own measured history after the ESA start.
+- Transmission voltage only; distribution demand is not billed at 69 kV and above.
+- Collateral is assumed collectible in full when computing the unsecured exit obligation.
+- Not legal or financial advice.
+- Symmetric by construction: a scenario in which the customer pays every dollar of its obligations reads exactly like one in which it does not.
+
+Unverified: any signed ESA or construction letter; collateral collectibility in practice; whether later filings supersede these sheets before 1 Jan 2027; appeal outcomes; any project's actual connection cost.
+
+## Deferred
+
+- Python command-line version (one engine only for now).
+- A general deal template and an "add a jurisdiction" guide (month 3 or later).
+- A distribution-voltage worked case.
+- Construction delay (agreement triggers sit outside the tariff).
+- Mechanics of the further 30% reduction and reassignment (needs a counterparty model).
+- CIAC arithmetic (proposed rules, not final; comments due 12 Jan 2027).
+- PJM capacity, off-peak and energy charges.
+- A JSON Schema for the evidence file (the field list in this README is the contract for now).
+- Spanish output.
+- Any public deployment.
+
+## Pathway
+
+- **Month 1, community co-design:** a consumer-advocate office and one community group in a live proceeding choose the question the tool answers, review the corrections the build makes to its reading of the tariff, and decide what gets published and in what form. Partners are to be selected. Selection criteria: active participation in a live Virginia large-load proceeding (PUR-2026-00131 or a later ESA or biennial review); a constituency that hosts or faces large-load development; capacity to review a tariff reading within a month.
+- **Month 3:** one real case reproduced end to end with the participants: Dominion GS-5 with the accepted rates, a public ESA or construction letter if one exists, and the PUR-2026-00131 outcome once ordered; exhibit and evidence file published with the participants' sign-off.
+- **Month 6:** user test in the live proceeding; publish what the participants changed and what the tool got wrong.
+- **Month 12:** engine v1 encoding a second jurisdiction whose large-load tariff allocates risk differently (collateral, minimums, exit terms), chosen from LBNL's 2026 sample, to show transferability; three exhibits.
+
+## AI disclosure
+
+AI coding agents implemented this prototype under my direction; the published calculations are being independently checked.
+
+## Licences
+
+- Code: MIT (`LICENSE`).
+- Original data and annotations in `data/` and `docs/`: CC BY 4.0 (`LICENSE-DATA`).
+- Third-party source documents (Virginia State Corporation Commission filings) keep their own status. They are linked, not copied into this repository, apart from short quotes with page cites.
+
+## Contact
+
+Walter Guevara. Related published work: a [Juncture brief on FERC large-load tariff reform](https://juncturepolicy.org/ferc-large-load-tariff-reform/) and a [Stack & State article on bankability tests for flexible data centers](https://www.stackandstate.com/articles/flexible-data-center-bankable-five-tests/).
