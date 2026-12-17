@@ -1,0 +1,198 @@
+/* gridgap chart: cumulative demand charges over the contract term, as an SVG string.
+   Pure: takes a plain model (dollar values in millions, already computed by the engine)
+   and a layout, returns markup. Classic script: sets globalThis.GridGapChart; also CommonJS. */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === 'object' && module && module.exports) module.exports = api;
+  root.GridGapChart = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+
+  /** $M value as "$57.25M", or "$1.23B" from 1,000 million. */
+  function money(v) {
+    if (Math.abs(v) >= 1000) return '$' + (v / 1000).toFixed(2) + 'B';
+    return '$' + v.toFixed(2) + 'M';
+  }
+  function tickMoney(v) {
+    if (v === 0) return '$0';
+    if (v >= 1000) return '$' + +(v / 1000).toFixed(2) + 'B';
+    return '$' + +v.toFixed(2) + 'M';
+  }
+
+  /** Axis maximum and step: about four gridlines, top a little above the largest value. */
+  function niceScale(maxVal) {
+    var target = Math.max(maxVal, 1e-9);
+    var mag = Math.pow(10, Math.floor(Math.log10(target)));
+    var step = mag;
+    [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10].some(function (k) { step = k * mag; return target / step <= 4; });
+    var half = step / 2;
+    var top = Math.ceil((maxVal * 1.04) / half) * half;
+    return { max: top, step: step };
+  }
+
+  /** Spread label blocks vertically so none overlap; keeps each as close to its anchor as it can. */
+  function spread(items, minY, maxY) {
+    items.sort(function (a, b) { return a.want - b.want; });
+    var prev = minY;
+    items.forEach(function (it) { it.top = Math.max(it.want - it.h / 2, prev); prev = it.top + it.h + it.pad; });
+    var limit = maxY;
+    for (var i = items.length - 1; i >= 0; i--) {
+      var it = items[i];
+      if (it.top + it.h > limit) it.top = limit - it.h;
+      limit = it.top - it.pad;
+    }
+    return items;
+  }
+
+  function yearTicks(model, narrow) {
+    var out = [];
+    var sy = model.startYear, si = model.startMonthIdx;
+    var lastYear = sy + Math.floor((si + model.term) / 12);
+    for (var yr = sy; yr <= lastYear; yr++) {
+      var m = (yr - sy) * 12 - si;
+      if (m < 0 || m > model.term) continue;
+      out.push({ yr: yr, m: m });
+    }
+    if (si !== 0) out.unshift({ yr: model.startLabel, m: 0 });
+    var step = narrow ? 5 : 2;
+    var base = out.filter(function (t) { return typeof t.yr === 'number'; })[0].yr;
+    var minSep = narrow ? 30 : 12;
+    var keep = out.filter(function (t, i) { return i === 0 || (typeof t.yr === 'number' && (t.yr - base) % step === 0 && t.m - out[0].m >= minSep); });
+    var last = out[out.length - 1];
+    if (keep[keep.length - 1] !== last) {
+      var spanYears = (last.m - keep[keep.length - 1].m) / 12;
+      if (spanYears >= (narrow ? 3 : 1.5)) keep.push(last); else keep[keep.length - 1] = last;
+    }
+    return keep;
+  }
+
+  /**
+   * model: { term, startYear, startMonthIdx, startLabel, view: 'full'|'half'|'leave',
+   *   full, floor, trans: [[month, $M]] cumulative from [0, 0],
+   *   scen: [[month, $M]] (half: whole term; leave: months 0..mx),
+   *   names: { full, scen, floor, trans, bracket }, minTPct,
+   *   leave: { mx, paid, exitFee, total, floorAtMx, floorEnd, equal, endLabel, paidNote },
+   *   half: { total, diff, ratchet: { m1, m2, text } | null } }
+   * o: { W, H, narrow, fs }
+   */
+  function svg(model, o) {
+    var narrow = !!o.narrow, fs = o.fs || (narrow ? 12 : 15);
+    var lh = Math.round(fs * 1.25);
+    var W = o.W, H = o.H;
+    var L = narrow ? 46 : 66, R = narrow ? 86 : 250, T = 34, B = 50;
+    var pw = W - L - R, ph = H - T - B;
+    var term = model.term, view = model.view;
+    var full = model.full, floor = model.floor, trans = model.trans, scen = model.scen || null;
+    var lv = model.leave, hf = model.half;
+    var endOf = function (pts) { return pts[pts.length - 1][1]; };
+    var maxVal = Math.max(endOf(full), lv && view === 'leave' ? lv.total : 0, scen ? endOf(scen) : 0);
+    var sc = niceScale(maxVal);
+    var X = function (m) { return L + (m / term) * pw; };
+    var Y = function (v) { return T + ph - (v / sc.max) * ph; };
+    var path = function (pts) { return pts.map(function (p, i) { return (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1); }).join(' '); };
+    var parts = [];
+
+    // grid and axes
+    for (var v = 0; v <= sc.max + 1e-9; v += sc.step) {
+      parts.push('<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" class="c-grid"/>' +
+        '<text x="' + (L - 8) + '" y="' + (Y(v) + fs / 3).toFixed(1) + '" class="c-tick" text-anchor="end">' + tickMoney(v) + '</text>');
+    }
+    yearTicks(model, narrow).forEach(function (t) {
+      parts.push('<line x1="' + X(t.m).toFixed(1) + '" x2="' + X(t.m).toFixed(1) + '" y1="' + (T + ph) + '" y2="' + (T + ph + 6) + '" class="c-axis"/>' +
+        '<text x="' + X(t.m).toFixed(1) + '" y="' + (T + ph + 8 + fs) + '" class="c-tick" text-anchor="middle">' + esc(t.yr) + '</text>');
+    });
+    var months = [[0, 'month 1'], [term, 'month ' + term]];
+    if (view === 'leave' && lv) {
+      var room = narrow ? 70 : 90;
+      if (X(lv.mx) - X(0) > room && X(term) - X(lv.mx) > room) months.push([lv.mx, 'month ' + lv.mx]);
+    }
+    months.forEach(function (mm) {
+      parts.push('<text x="' + X(mm[0]).toFixed(1) + '" y="' + (T + ph + 12 + 2 * fs) + '" class="c-tick c-small" text-anchor="middle">' + esc(mm[1]) + '</text>');
+    });
+
+    // series
+    parts.push('<path d="' + path(full) + '" class="c-full"/>');
+    parts.push('<path d="' + path(floor) + '" class="c-floor"/>');
+    parts.push('<path d="' + path(trans) + '" class="c-trans"/>');
+
+    var rightX = X(term) + (view === 'leave' ? 28 : 10);
+    var labels = [];
+    var addLabel = function (want, lines, cls, anchorY) { labels.push({ want: want, lines: lines, cls: cls, anchorY: anchorY, h: lines.length * lh, pad: narrow ? 4 : 8 }); };
+
+    if (view === 'full') {
+      parts.push('<path d="' + path(full) + '" class="c-scen"/>');
+    }
+    if (view === 'half' && scen) {
+      parts.push('<path d="' + path(scen) + '" class="c-scen"/>');
+      if (hf && hf.ratchet) {
+        var r1 = hf.ratchet.m1, r2 = hf.ratchet.m2;
+        var seg = scen.filter(function (p) { return p[0] >= r1 - 1 && p[0] <= r2; });
+        parts.push('<path d="' + path(seg) + '" class="c-ratchet"/>');
+        var mid = seg[Math.floor(seg.length / 2)];
+        var ax = X(mid[0]), ay = Y(mid[1]);
+        // label in the empty area above the full-load line, top left; leader down to the segment
+        var tx = L + (narrow ? 6 : 16), ty = T + ph * (narrow ? 0.12 : 0.22);
+        var tl = narrow ? hf.ratchet.short : hf.ratchet.text;
+        parts.push('<line x1="' + ax.toFixed(1) + '" y1="' + (ay - 5).toFixed(1) + '" x2="' + tx.toFixed(1) + '" y2="' + (ty + 4).toFixed(1) + '" class="c-leader c-brkc"/>');
+        tl.forEach(function (line, i) { parts.push('<text x="' + (tx + 4).toFixed(1) + '" y="' + (ty - (tl.length - 1 - i) * lh).toFixed(1) + '" class="c-lab c-brk-t' + (i === 0 ? ' c-b' : '') + '">' + esc(line) + '</text>'); });
+      }
+    }
+    if (view === 'leave' && lv && scen) {
+      parts.push('<line x1="' + X(lv.mx).toFixed(1) + '" x2="' + X(lv.mx).toFixed(1) + '" y1="' + T + '" y2="' + (T + ph) + '" class="c-guide"/>' +
+        '<text x="' + X(lv.mx).toFixed(1) + '" y="' + (T - 10) + '" class="c-tick" text-anchor="middle">' + esc(lv.endLabel) + '</text>');
+      parts.push('<path d="' + path(scen) + ' L' + X(lv.mx).toFixed(1) + ',' + Y(lv.total).toFixed(1) + ' L' + X(term).toFixed(1) + ',' + Y(lv.total).toFixed(1) + '" class="c-scen"/>');
+      parts.push('<circle cx="' + X(lv.mx).toFixed(1) + '" cy="' + Y(lv.floorAtMx).toFixed(1) + '" r="5" class="c-dot"/><circle cx="' + X(term).toFixed(1) + '" cy="' + Y(lv.floorEnd).toFixed(1) + '" r="5" class="c-dot"/>');
+      var bx = X(lv.mx) - 14, bx2 = X(term) + 14;
+      parts.push('<line x1="' + X(lv.mx).toFixed(1) + '" x2="' + bx2.toFixed(1) + '" y1="' + Y(lv.floorAtMx).toFixed(1) + '" y2="' + Y(lv.floorAtMx).toFixed(1) + '" class="c-dotguide"/>');
+      var br = function (x, y1, y2, d) { return '<path d="M' + (x + 7 * d).toFixed(1) + ',' + Y(y1).toFixed(1) + ' H' + x.toFixed(1) + ' V' + Y(y2).toFixed(1) + ' H' + (x + 7 * d).toFixed(1) + '" class="c-bracket"/>'; };
+      parts.push(br(bx, lv.paid, lv.total, 1) + br(bx2, lv.floorAtMx, lv.floorEnd, -1));
+      // exit-fee label: left of its bracket, or right of the drop line when there is no room
+      var leftRoom = bx - L;
+      var exA = leftRoom > (narrow ? 60 : 130) ? { x: bx - 8, a: 'end' } : { x: X(lv.mx) + 10, a: 'start' };
+      parts.push('<text x="' + exA.x.toFixed(1) + '" y="' + (Y(lv.total) + lh + 2).toFixed(1) + '" class="c-lab c-brk-t" text-anchor="' + exA.a + '">Exit fee</text>' +
+        '<text x="' + exA.x.toFixed(1) + '" y="' + (Y(lv.total) + 2 * lh + 4).toFixed(1) + '" class="c-lab c-brk-t c-b" text-anchor="' + exA.a + '">' + money(lv.exitFee) + '</text>');
+      parts.push('<text x="' + (X(lv.mx) + 8).toFixed(1) + '" y="' + (Y(lv.floorAtMx) + lh + 4).toFixed(1) + '" class="c-lab c-floor-t">' + money(lv.floorAtMx) + '</text>');
+      var pl = [money(lv.paid)].concat(lv.paidNote);
+      var plTop = Y(lv.paid) - 4 - pl.length * lh, exBottom = Y(lv.total) + 2 * lh + 10;
+      if (!narrow && X(lv.mx) - L > 190 && (exA.a === 'start' || plTop > exBottom)) {
+        pl.forEach(function (line, i) {
+          parts.push('<text x="' + (X(lv.mx) - 24).toFixed(1) + '" y="' + (Y(lv.paid) - 4 - (pl.length - 1 - i) * lh).toFixed(1) + '" class="c-lab c-scen-t" text-anchor="end">' + esc(line) + '</text>');
+        });
+      }
+      var midB = (lv.floorAtMx + lv.floorEnd) / 2;
+      if (narrow) {
+        parts.push('<text x="' + (bx2 - 10).toFixed(1) + '" y="' + (Y(midB) + 4).toFixed(1) + '" class="c-lab c-brk-t c-b" text-anchor="end">' + (lv.equal ? '= ' : '') + money(lv.floorEnd - lv.floorAtMx) + '</text>');
+      } else {
+        addLabel(Y(midB), model.names.bracket.concat([money(lv.floorEnd - lv.floorAtMx)], lv.equal ? ['= the exit fee'] : []), 'c-brk-t', null);
+      }
+    }
+
+    // right-hand labels for line ends
+    var endLab = function (name, value, cls, bold) {
+      var lines = narrow ? [money(value)] : (Array.isArray(name) ? name.slice(0, -1).concat([name[name.length - 1] + ' ' + money(value)]) : [name + ' ' + money(value)]);
+      addLabel(Y(value), lines, cls + (bold ? ' c-b' : ''), Y(value));
+    };
+    if (view === 'full') endLab(model.names.full, endOf(full), 'c-scen-t', true);
+    else endLab(model.names.full, endOf(full), '', false);
+    if (view === 'half' && scen) endLab(model.names.scen, endOf(scen), 'c-scen-t', true);
+    if (view === 'leave' && lv) endLab(model.names.scen, lv.total, 'c-scen-t', true);
+    endLab(model.names.floor, endOf(floor), 'c-floor-t', false);
+    endLab(model.names.trans, endOf(trans), 'c-trans-t', false);
+
+    spread(labels, T - lh, T + ph + B - lh).forEach(function (it) {
+      var first = it.top + lh * 0.8;
+      if (it.anchorY !== null && Math.abs(it.top + lh * 0.4 - it.anchorY) > lh * 0.6) {
+        parts.push('<line x1="' + (X(term) + 3).toFixed(1) + '" y1="' + it.anchorY.toFixed(1) + '" x2="' + (rightX - 3).toFixed(1) + '" y2="' + (it.top + lh * 0.45).toFixed(1) + '" class="c-leader"/>');
+      }
+      it.lines.forEach(function (line, i) {
+        parts.push('<text x="' + rightX.toFixed(1) + '" y="' + (first + i * lh).toFixed(1) + '" class="c-lab ' + it.cls + '">' + esc(line) + '</text>');
+      });
+    });
+
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(model.summary || 'Cumulative demand charges over the contract term') + '" style="font-size:' + fs + 'px">' + parts.join('') + '</svg>';
+  }
+
+  return { svg: svg, money: money, niceScale: niceScale };
+});

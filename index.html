@@ -3,195 +3,288 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>gridgap: GS-5 transmission floor</title>
-<meta name="description" content="Source-linked arithmetic for the filed large-load terms of Dominion Energy Virginia Schedule GS-5. Dollar figures link to the tariff pages they rest on.">
+<title>gridgap: GS-5 demand charges</title>
+<meta name="description" content="What Dominion Energy Virginia's GS-5 large-load contract bills a data center, computed from the accepted tariff. Each figure links to the tariff page it rests on.">
+<script>
+/* Apply a saved theme before first paint. Storage can be unavailable; the page then follows the system. */
+(function () { try { var t = localStorage.getItem('gridgap-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();
+</script>
 <style>
 :root {
-  --ink: #1a1d21;
-  --ink-2: #4a525c;
-  --ink-3: #6b737d;
-  --paper: #fbfaf6;
-  --card: #ffffff;
-  --rule: #dcd8ce;
-  --rule-2: #ece9e1;
-  --accent: #0d5c63;
-  --accent-soft: #e3f0f0;
-  --amber: #8a5a00;
-  --amber-soft: #fbf0d9;
-  --slate: #4b5563;
-  --slate-soft: #eceef1;
-  --violet: #5b3f8c;
-  --violet-soft: #efe9f8;
-  --alert: #8f1d1d;
-  --alert-soft: #fbe9e7;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+  color-scheme: light;
+  --bg: #F7F7F5; --surface: #FFFFFF; --ink: #1A1A1A; --muted: #4A4F57; --rule: #C9CDD3; --rule-2: #E3E5E8; --edge: #767C85;
+  --full: #4B5563; --floor: #00795B; --scen: #0072B2; --trans: #6E4F82; --brk: #8A4B00; --focus: #0050A0;
+  --chip-bg: #ECEDEF; --chip-ink: #3F444B; --det-bg: #EFEFEB;
+  --due-bg: #FFF4E0; --due-line: #E9C98F; --due-ink: #6B3D00;
+  --tab-on: #E7EEF6; --warn-bg: #FBF0D9; --warn-ink: #7A4F00; --err-bg: #FBE9E7; --err-ink: #8F1D1D;
+  --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121417; --surface: #1B1F24; --ink: #E8EAED; --muted: #A9B0BA; --rule: #3A414B; --rule-2: #2A3038; --edge: #6B7380;
+    --full: #9AA3AE; --floor: #3DD6A8; --scen: #56B4E9; --trans: #C9A3E0; --brk: #E69F00; --focus: #8AB4F8;
+    --chip-bg: #262C34; --chip-ink: #C9CED6; --det-bg: #1F242B;
+    --due-bg: #2E2414; --due-line: #6B5226; --due-ink: #F2C27A;
+    --tab-on: #1E3346; --warn-bg: #2E2414; --warn-ink: #F2C27A; --err-bg: #3A1D1D; --err-ink: #F4B4AE;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121417; --surface: #1B1F24; --ink: #E8EAED; --muted: #A9B0BA; --rule: #3A414B; --rule-2: #2A3038; --edge: #6B7380;
+  --full: #9AA3AE; --floor: #3DD6A8; --scen: #56B4E9; --trans: #C9A3E0; --brk: #E69F00; --focus: #8AB4F8;
+  --chip-bg: #262C34; --chip-ink: #C9CED6; --det-bg: #1F242B;
+  --due-bg: #2E2414; --due-line: #6B5226; --due-ink: #F2C27A;
+  --tab-on: #1E3346; --warn-bg: #2E2414; --warn-ink: #F2C27A; --err-bg: #3A1D1D; --err-ink: #F4B4AE;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--sans); }
-a { color: var(--accent); }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
-.masthead { border-bottom: 1px solid var(--rule); background: var(--card); position: sticky; top: 0; z-index: 5; }
-.masthead .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; padding-bottom: 10px; flex-wrap: wrap; }
-.brand { font-family: var(--mono); font-weight: 600; letter-spacing: .02em; }
-.brand small { font-family: var(--sans); font-weight: 400; color: var(--ink-3); margin-left: 8px; }
-.actions { display: flex; gap: 8px; flex-wrap: wrap; }
-button, .btn { font: 600 13px/1 var(--sans); border: 1px solid var(--accent); background: var(--accent); color: #fff; padding: 9px 12px; border-radius: 6px; cursor: pointer; }
-button.ghost { background: transparent; color: var(--accent); }
-button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.banner { padding: 10px 16px; font-weight: 600; text-align: center; }
-.banner.edited { background: var(--amber-soft); color: var(--amber); border-bottom: 1px solid #ecd6a7; }
-.banner.error { background: var(--alert-soft); color: var(--alert); border-bottom: 1px solid #f0c7c2; white-space: pre-line; text-align: left; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--sans); }
+a { color: var(--scen); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.page { max-width: 1600px; margin: 0 auto; }
 
-.hero { padding: 36px 0 8px; }
-.kicker { font-size: 13px; color: var(--ink-2); margin: 0 0 10px; }
-h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(26px, 4vw, 38px); line-height: 1.15; margin: 0 0 18px; max-width: 30ch; letter-spacing: -.01em; }
-h2 { font-family: var(--serif); font-weight: 600; font-size: 22px; margin: 0 0 4px; }
-h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin: 0 0 10px; }
-.question { margin: 0 0 14px; padding: 14px 18px; border-left: 3px solid var(--accent); background: var(--card); font-family: var(--serif); font-size: 17px; line-height: 1.5; max-width: 80ch; }
-.deal-line { color: var(--ink-2); font-size: 14px; max-width: 90ch; margin: 0; }
-.not-calc { font-size: 14px; color: var(--ink-2); margin: 6px 0 0; }
+/* header */
+.bar { display: flex; align-items: center; gap: 10px 14px; padding: 12px 40px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.wm { font: 600 25px/1 var(--serif); }
+.rec { color: var(--muted); font-size: 14px; flex: 1 1 auto; border-left: 1px solid var(--rule); padding-left: 14px; min-width: 0; }
+.due { background: var(--due-bg); border: 1px solid var(--due-line); color: var(--due-ink); border-radius: 999px; padding: 4px 12px; font-size: 14px; white-space: nowrap; text-decoration: none; }
+.due:hover { text-decoration: underline; }
+.btn { font: 14px/1.2 var(--sans); border: 1px solid var(--edge); border-radius: 6px; padding: 7px 12px; background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; min-height: 36px; }
+.btn:hover { border-color: var(--ink); }
+.banner { padding: 10px 40px; font-weight: 600; }
+.banner.edited { background: var(--warn-bg); color: var(--warn-ink); border-bottom: 1px solid var(--rule); }
+.banner.error { background: var(--err-bg); color: var(--err-ink); border-bottom: 1px solid var(--rule); white-space: pre-line; }
 
-.answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 22px 0 8px; }
-.card { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px; }
-.card .lead { font-family: var(--serif); font-size: 30px; line-height: 1.1; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
-.card .lead a { color: var(--ink); text-decoration-color: var(--rule); text-underline-offset: 4px; }
-.card p { margin: 6px 0; }
-.card ul { margin: 6px 0 0; padding-left: 18px; }
-.card li { margin: 4px 0; }
-.card.unknown { background: #f7f5ef; border-style: dashed; }
-.undetermined { display: inline-block; font-weight: 700; letter-spacing: .04em; color: var(--alert); }
-.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pg { font-size: 11px; color: var(--ink-3); white-space: nowrap; margin-left: 2px; vertical-align: super; line-height: 0; }
-.pg a { color: var(--ink-3); }
+/* hero */
+h1 { font: 400 clamp(20px, 0.35rem + 1.15vw, 26px)/1.36 var(--serif); margin: 14px 40px 12px; max-width: 1500px; }
+h1 b { font-weight: 700; }
+h1 a, .tot a, .fact a.num { color: inherit; text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: var(--edge); }
+.u { text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: var(--edge); cursor: help; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 0 34px; padding: 0 40px 24px; }
+.left { display: flex; flex-direction: column; min-width: 0; }
+.tabs { display: inline-flex; align-self: flex-start; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; max-width: 100%; }
+.tabs button { font: 15px/1.2 var(--sans); background: transparent; color: var(--ink); border: 0; border-right: 1px solid var(--edge); padding: 9px 15px; cursor: pointer; min-height: 40px; }
+.tabs button:last-child { border-right: 0; }
+.tabs button[aria-selected="true"] { background: var(--tab-on); font-weight: 600; box-shadow: inset 0 -3px 0 var(--scen); }
+.tabs .short { display: none; }
+.tot { margin: 12px 0 2px; font-variant-numeric: tabular-nums; }
+.so { margin: 6px 0 8px; }
+h2.ct { font: 600 18px/1.3 var(--sans); margin: 8px 0 2px; }
+.sub { color: var(--muted); font-size: 14px; margin: 0; max-width: 85ch; }
+.chart { width: 100%; margin-top: 4px; min-height: 300px; }
+.chart svg { display: block; max-width: 100%; height: auto; }
+.leg { display: none; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; margin: 6px 0 0; }
+.leg span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 22px; height: 0; border-top: 3px solid; }
+.sw.full { border-top: 2px dashed var(--full); } .sw.scen { border-color: var(--scen); } .sw.floor { border-color: var(--floor); }
+.sw.trans { border-top: 2px dotted var(--trans); } .sw.brk { border-color: var(--brk); }
 
-section.block { padding: 28px 0 6px; }
-.sub { color: var(--ink-2); margin: 0 0 14px; max-width: 85ch; font-size: 14px; }
-.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 18px; background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px; }
-.form fieldset { border: 0; margin: 0; padding: 0; }
-.form legend, .form .grp { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); margin-bottom: 6px; grid-column: 1 / -1; padding-top: 6px; border-top: 1px solid var(--rule-2); }
+/* chart marks (SVG classes) */
+.c-grid { stroke: var(--rule-2); } .c-axis { stroke: var(--edge); } .c-tick { fill: var(--muted); } .c-small { font-size: .9em; }
+.c-guide { stroke: var(--edge); stroke-dasharray: 3 4; } .c-dotguide { stroke: var(--floor); stroke-dasharray: 2 4; opacity: .7; }
+.c-leader { stroke: var(--edge); stroke-width: 1; } .c-leader.c-brkc { stroke: var(--brk); }
+.c-full { fill: none; stroke: var(--full); stroke-width: 2; stroke-dasharray: 7 6; }
+.c-floor { fill: none; stroke: var(--floor); stroke-width: 2.5; }
+.c-trans { fill: none; stroke: var(--trans); stroke-width: 2; stroke-dasharray: 2 5; }
+.c-scen { fill: none; stroke: var(--scen); stroke-width: 4; stroke-linejoin: round; }
+.c-ratchet { fill: none; stroke: var(--brk); stroke-width: 7; stroke-linecap: round; opacity: .85; }
+.c-dot { fill: var(--floor); } .c-bracket { fill: none; stroke: var(--brk); stroke-width: 2; }
+.c-lab { fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+.c-b { font-weight: 700; } .c-floor-t { fill: var(--floor); } .c-scen-t { fill: var(--scen); } .c-trans-t { fill: var(--trans); } .c-brk-t { fill: var(--brk); }
+
+/* side facts */
+.side { border-left: 1px solid var(--rule); padding-left: 30px; }
+.fact { padding: 2px 0 14px; border-bottom: 1px solid var(--rule); margin-bottom: 14px; }
+.fact:last-child { border-bottom: 0; margin-bottom: 0; }
+.big { font: 700 clamp(28px, 1.2rem + 1.2vw, 40px)/1.1 var(--serif); margin: 0 0 4px; font-variant-numeric: tabular-nums; }
+.fact p { margin: 0 0 6px; }
+.det { background: var(--det-bg); border-left: 3px solid var(--rule); padding: 6px 10px; margin: 4px 0 8px; font-size: 14px; color: var(--muted); }
+summary { cursor: pointer; color: var(--scen); font-size: 14px; margin: 2px 0 6px; min-height: 24px; }
+.src { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; }
+.chip { background: var(--chip-bg); border-radius: 999px; padding: 2px 10px; color: var(--chip-ink); white-space: nowrap; }
+.chip.warn { background: var(--warn-bg); color: var(--warn-ink); }
+
+/* lower sections */
+.sec { padding: 28px 40px 6px; border-top: 1px solid var(--rule); }
+.sec h2 { font: 600 22px/1.25 var(--serif); margin: 0 0 6px; }
+.sec h3 { font: 600 14px/1.3 var(--sans); color: var(--muted); margin: 18px 0 8px; }
+.deal-line { color: var(--muted); font-size: 14px; max-width: 110ch; margin: 0 0 12px; }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 18px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 16px 18px; }
+.form .grp { font-size: 13px; font-weight: 600; color: var(--muted); grid-column: 1 / -1; padding-top: 8px; border-top: 1px solid var(--rule-2); }
 .form .grp:first-child { border-top: 0; padding-top: 0; }
-label.f { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
-label.f span.hint { font-weight: 400; color: var(--ink-3); font-size: 12px; }
-label.chk { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; font-weight: 600; }
-input[type=number], input[type=text], input[type=month], select { font: 14px var(--sans); padding: 7px 9px; border: 1px solid #c9c4b8; border-radius: 6px; background: #fff; color: var(--ink); width: 100%; }
-input.edited { border-color: var(--amber); background: var(--amber-soft); }
+label.f { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
+.hint { font-weight: 400; color: var(--muted); font-size: 13px; }
+label.chk { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; font-weight: 600; }
+input[type=number], input[type=text], input[type=month], select { font: 15px var(--sans); padding: 7px 9px; border: 1px solid var(--edge); border-radius: 6px; background: var(--surface); color: var(--ink); width: 100%; min-height: 38px; }
+input.edited { border-color: var(--brk); background: var(--warn-bg); }
 .form-actions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
-
-.tbl-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--rule); border-radius: 8px; }
-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 28px; }
+.card { padding: 4px 0 8px; }
+.card + .card { border-left: 1px solid var(--rule); padding-left: 28px; }
+.card h3 { margin-top: 4px; }
+.card .lead { font: 700 26px/1.15 var(--serif); margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
+.card .lead a { color: var(--ink); }
+.card p { margin: 6px 0; font-size: 15px; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pg { display: inline-block; font-size: 12px; line-height: 1.4; background: var(--chip-bg); color: var(--chip-ink); border-radius: 999px; padding: 0 7px; margin-left: 4px; white-space: nowrap; vertical-align: 1px; }
+.pg a { color: inherit; }
+.open-list { margin: 0; padding-left: 22px; max-width: 95ch; }
+.open-list li { margin: 6px 0; }
+.undetermined { font-weight: 700; color: var(--brk); }
+.tbl-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
 th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule-2); text-align: right; vertical-align: top; }
-th { font-weight: 600; color: var(--ink-2); background: #f6f4ee; position: sticky; top: 0; }
+th { font-weight: 600; color: var(--muted); background: var(--bg); position: sticky; top: 0; }
 th:first-child, td:first-child { text-align: left; }
-td a { color: inherit; text-decoration: none; border-bottom: 1px dotted #b9b3a5; }
-td a:hover { color: var(--accent); }
-td .lbl { display: block; font-size: 11px; color: var(--ink-3); }
-tr.refused td { color: var(--alert); }
+td a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--edge); }
+td a:hover { color: var(--scen); }
+td .lbl { display: block; font-size: 12px; color: var(--muted); }
+tr.refused td { color: var(--err-ink); }
 td.text, th.text { text-align: left; }
-.monthly-controls { display: flex; gap: 10px; align-items: center; margin: 10px 0; flex-wrap: wrap; font-size: 13px; }
-details > summary { cursor: pointer; font-weight: 600; color: var(--accent); padding: 6px 0; }
+.monthly-controls { display: flex; gap: 10px; align-items: center; margin: 10px 0; flex-wrap: wrap; font-size: 14px; }
+.monthly-controls select { width: auto; }
+.sec details > summary { font-size: 16px; font-weight: 600; padding: 6px 0; }
 .monthly .tbl-wrap { max-height: 520px; }
-tr.not-served td { color: var(--ink-3); background: #faf9f5; }
-
-.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
-.pill.filed { background: var(--accent-soft); color: var(--accent); }
-.pill.interpretation { background: var(--amber-soft); color: var(--amber); }
-.pill.assumed { background: var(--slate-soft); color: var(--slate); }
-.pill.user_input { background: var(--violet-soft); color: var(--violet); }
-.limits { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 18px 14px 34px; margin: 0; }
+tr.not-served td { color: var(--muted); }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; background: var(--chip-bg); color: var(--chip-ink); }
+.pill.filed { color: var(--floor); } .pill.interpretation { color: var(--brk); } .pill.user_input { color: var(--trans); }
+.limits { margin: 0; padding-left: 22px; max-width: 110ch; }
 .limits li { margin: 4px 0; }
-.legend { font-size: 13px; color: var(--ink-2); display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 10px; }
-pre.formula { font: 13px/1.6 var(--mono); background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 0; }
-footer.foot { padding: 28px 0 40px; color: var(--ink-3); font-size: 12px; }
+.legend { font-size: 14px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 10px; }
+pre.formula { font: 13px/1.6 var(--mono); background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 0; }
+footer.foot { padding: 24px 40px 40px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--rule); }
 footer.foot code { font-family: var(--mono); word-break: break-all; }
 .exhibit { display: none; }
 
-@media (max-width: 760px) {
-  .answers { grid-template-columns: 1fr; }
-  .card .lead { font-size: 26px; }
-  .masthead { position: static; }
+@media (max-width: 1180px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .side { border-left: 0; padding-left: 0; margin-top: 18px; border-top: 1px solid var(--rule); padding-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; }
+  .fact { border-bottom: 0; }
+  .fact + .fact { border-left: 1px solid var(--rule); padding-left: 24px; }
 }
+@media (max-width: 860px) {
+  .bar, .banner { padding-left: 16px; padding-right: 16px; }
+  .rec { display: none; }
+  h1 { margin: 14px 16px 10px; }
+  .hero, .sec { padding-left: 16px; padding-right: 16px; }
+  footer.foot { padding-left: 16px; padding-right: 16px; }
+  .side { display: block; }
+  .fact + .fact { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); padding-top: 14px; }
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .card + .card { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); padding-top: 12px; }
+  .leg { display: flex; }
+  .so { order: 10; margin-top: 12px; }
+  .tabs button { font-size: 14px; padding: 8px 10px; }
+  .tabs .long { display: none; } .tabs .short { display: inline; }
+}
+@media (max-width: 480px) {
+  .wm { font-size: 22px; }
+  .bar { gap: 8px; padding-top: 10px; padding-bottom: 10px; }
+  .bar .btn.opt { display: none; }
+  #btn-theme { order: 2; margin-left: auto; min-height: 32px; padding: 5px 10px; }
+  .due { order: 3; font-size: 13px; white-space: normal; flex: 1 1 100%; text-align: center; }
+  .tabs button { font-size: 13px; padding: 8px 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 <link rel="stylesheet" href="src/print.css" media="print">
 </head>
 <body>
-<header class="masthead">
-  <div class="wrap">
-    <div class="brand">gridgap <small id="ver">engine v0.1.0, private prototype</small></div>
-    <div class="actions">
-      <button type="button" id="btn-download" class="ghost">Download evidence JSON</button>
-      <button type="button" id="btn-print">Print exhibit</button>
-    </div>
-  </div>
+<div class="page">
+<header class="bar">
+  <span class="wm">gridgap</span>
+  <span class="rec" id="rec">Dominion Energy Virginia · GS-5 · effective 1 Jan 2027</span>
+  <a class="due" id="due" target="_blank" rel="noopener">Comments due 12 Jan 2027 · PUR-2026-00131</a>
+  <button type="button" class="btn" id="btn-theme" aria-label="Colour theme: follows the system">Theme: Auto</button>
+  <button type="button" class="btn opt" id="btn-print">Print exhibit</button>
+  <button type="button" class="btn opt" id="btn-download" title="A JSON file with every input, its type and page, the formulas, and the results, with a SHA-256 hash">Download evidence</button>
 </header>
-<div id="banner-edited" class="banner edited" hidden>USER-EDITED INPUTS: one or more filed values differ from the accepted tariff. Numbers below no longer reproduce the filed record.</div>
+<div id="banner-edited" class="banner edited" hidden>Edited inputs: one or more filed values differ from the accepted tariff. The figures no longer reproduce the filed record.</div>
 <div id="banner-error" class="banner error" role="alert" hidden></div>
 
-<main class="wrap" id="screen">
-  <section class="hero">
-    <p class="kicker" id="kicker">Virginia Electric and Power Company (Dominion Energy Virginia), Schedule GS-5, accepted tariff Doc. Con. Cen. 261030057</p>
-    <h1>What is the GS-5 transmission floor worth, and what does the record leave open?</h1>
-    <blockquote class="question" id="question"></blockquote>
+<main id="screen">
+  <h1 id="headline"></h1>
+  <div class="hero">
+    <div class="left">
+      <div class="tabs" role="tablist" aria-label="Customer path" id="tabs">
+        <button type="button" role="tab" id="tab-full" data-view="full" aria-controls="chart"></button>
+        <button type="button" role="tab" id="tab-half" data-view="half" aria-controls="chart"></button>
+        <button type="button" role="tab" id="tab-leave" data-view="leave" aria-controls="chart"></button>
+      </div>
+      <p class="tot" id="tot" aria-live="polite"></p>
+      <p class="so" id="so">This tool covers what the contract bills, not what the connection costs, so on its own it cannot test a “pays its own way” claim.</p>
+      <h2 class="ct" id="chart-title"><span class="u" title="Monthly charges per kW of billing demand for transmission service and on-peak generation, under Schedule GS-5.">Demand charges</span> owed over the 14-year contract, cumulative</h2>
+      <p class="sub" id="chart-sub">Transmission and on-peak generation demand charges only, rates held constant at 2027 levels. Totals computed by gridgap from the filed tariff.</p>
+      <div class="chart" id="chart" role="tabpanel"></div>
+      <div class="leg" id="legend" aria-hidden="true"></div>
+    </div>
+    <aside class="side" id="facts" aria-label="Key figures"></aside>
+  </div>
+
+  <section class="sec" id="case">
+    <h2>Change the case</h2>
     <p class="deal-line" id="deal-line"></p>
-    <p class="not-calc">This page does not calculate a contribution in aid of construction (CIAC), and the proposal is not final. With the filed values (the default) it shows the GS-5 transmission floor from the accepted sheets as a benchmark for the proposed credit, whose actual calculation is not yet set; the cards below show the active run named above, and list what the record does not yet contain.</p>
-  </section>
-
-  <section class="answers" id="answers" aria-live="polite"></section>
-
-  <section class="block" id="inputs-block">
-    <h2>Inputs</h2>
-    <p class="sub">Edit any input; every output recomputes immediately. Values from the accepted tariff are marked <span class="pill filed">filed</span>. Changing one turns on the USER-EDITED INPUTS banner.</p>
     <form class="form" id="form" autocomplete="off" onsubmit="return false">
       <div class="grp">Deal</div>
-      <label class="f">Contracted demand (MW)<input type="number" id="in-mw" min="25" max="10000" step="any"><span class="hint">user input; 25 MW minimum (tariff p. 3); 100 MW is the PUR-2026-00131 threshold</span></label>
-      <label class="f">Power factor<input type="number" id="in-pf" value="1" readonly aria-readonly="true"><span class="hint">assumed and fixed: only unity is implemented, so MVA = MW</span></label>
-      <label class="f">ESA start month<input type="month" id="in-start"><span class="hint">user input; billing periods are calendar months</span></label>
-      <label class="f">Load ramp (% by contract year)<input type="text" id="in-ramp" placeholder="blank = 100% at connection"><span class="hint">e.g. 25, 50, 75, 100; filed bounds: up to 4 years, 20% a year minimum</span></label>
-      <div class="grp">Scenarios</div>
-      <label class="f">Underutilization starts in month<input type="number" id="in-mu" min="1" max="168" step="1"><span class="hint">S1; month 1 = first billing month</span></label>
-      <label class="f">Measured demand after that (% of contracted)<input type="number" id="in-u" min="0" max="100" step="any"><span class="hint">S1; on-peak demand</span></label>
-      <label class="chk"><input type="checkbox" id="in-red"> <span>Add S1b: serve the one-time 20% reduction notice<br><span class="hint" style="font-weight:400;color:var(--ink-3)">tariff p. 7, XXVII.E.3.a; 36 months' notice</span></span></label>
-      <label class="f">Reduction notice served in month<input type="number" id="in-notice" min="1" max="132" step="1"><span class="hint">reduction takes effect 36 months later</span></label>
-      <label class="f">Service ends after month<input type="number" id="in-mx" min="1" max="167" step="1"><span class="hint">S2; termination within the 14-year term</span></label>
-      <label class="f">Credit preset<select id="in-preset"><option value="nonqualifying">nonqualifying: full collateral</option><option value="qualifying">qualifying: 70% exemption</option></select><span class="hint">tariff p. 4, XXVII.D.1</span></label>
+      <label class="f">Contracted demand (MW)<input type="number" id="in-mw" min="25" max="10000" step="any"><span class="hint">25 MW minimum (tariff p. 3); 100 MW is the PUR-2026-00131 threshold</span></label>
+      <label class="f">Power factor<input type="number" id="in-pf" value="1" readonly aria-readonly="true"><span class="hint">fixed at 1: only unity is implemented, so MVA = MW</span></label>
+      <label class="f">ESA start month<input type="month" id="in-start"><span class="hint">billing periods are calendar months</span></label>
+      <label class="f">Load ramp (% by contract year)<input type="text" id="in-ramp" placeholder="blank = 100% at connection"><span class="hint">e.g. 25, 50, 75, 100; up to 4 years, 20% a year minimum</span></label>
+      <div class="grp">Paths</div>
+      <label class="f">Lower use starts in month<input type="number" id="in-mu" min="1" max="168" step="1"><span class="hint">month 1 = first billing month</span></label>
+      <label class="f">Measured demand after that (% of contracted)<input type="number" id="in-u" min="0" max="100" step="any"><span class="hint">on-peak demand; 50 = half load</span></label>
+      <label class="f">Service ends after month<input type="number" id="in-mx" min="1" max="167" step="1"><span class="hint">60 = after year 5</span></label>
+      <label class="chk"><input type="checkbox" id="in-red"> <span>Also run the one-time 20% reduction notice<br><span class="hint">tariff p. 7, XXVII.E.3.a; 36 months' notice; shown in the tables</span></span></label>
+      <label class="f">Reduction notice served in month<input type="number" id="in-notice" min="1" max="132" step="1"><span class="hint">takes effect 36 months later</span></label>
+      <label class="f">Credit preset<select id="in-preset"><option value="nonqualifying">no exemption: full collateral</option><option value="qualifying">qualifying credit: 70% exemption</option></select><span class="hint">tariff p. 4, XXVII.D.1</span></label>
       <label class="f">Billing periods<select id="in-mode"><option value="calendar">calendar months, actual days</option><option value="fixture">168 periods of 30 days (test fixture)</option></select><span class="hint">tariff p. 171, GS-5 VII proration</span></label>
-      <div class="grp">Filed values (editing shows the banner)</div>
+      <div class="grp">Filed values (editing one shows the edited-inputs banner)</div>
       <label class="f">Transmission demand, $/kW per 30 days<input type="number" id="in-pT" step="any"><span class="hint">filed 2.310, tariff p. 168</span></label>
       <label class="f">On-peak generation demand, $/kW per 30 days<input type="number" id="in-pG" step="any"><span class="hint">filed 7.096, tariff p. 167</span></label>
       <label class="f">Transmission minimum (% of contracted)<input type="number" id="in-minT" step="any"><span class="hint">filed 85, tariff p. 169</span></label>
       <label class="f">Generation minimum (% of contracted)<input type="number" id="in-minG" step="any"><span class="hint">filed 60, tariff p. 170</span></label>
       <label class="f">Collateral, $ per MVA<input type="number" id="in-coll" step="any"><span class="hint">filed 1,500,000, tariff p. 4</span></label>
-      <div class="form-actions"><button type="button" class="ghost" id="btn-reset">Reset to the filed record</button></div>
+      <div class="form-actions"><button type="button" class="btn" id="btn-reset">Back to the filed case</button></div>
     </form>
   </section>
 
-  <section class="block" id="scenarios-block">
-    <h2>Scenario results</h2>
-    <p class="sub">Nominal US dollars over the 14-year term, two base demand components. The revenue difference is a difference in billed revenue, not a cost. Output 5 is never a number.</p>
+  <section class="sec" id="numbers">
+    <h2>The numbers</h2>
+    <p class="sub">Exact to the cent. Each figure opens the tariff page it rests on; the grey chips list every page used.</p>
+    <div class="cards" id="answers" aria-live="polite"></div>
+    <h3>By path</h3>
     <div class="tbl-wrap"><table id="tbl-scenarios"></table></div>
-    <h3 style="margin-top:18px">Transmission-only line</h3>
+    <h3>Transmission only</h3>
     <div class="tbl-wrap"><table id="tbl-transmission"></table></div>
   </section>
 
-  <section class="block monthly" id="monthly-block">
+  <section class="sec" id="open">
+    <h2>What the record leaves open</h2>
+    <p><span class="undetermined" id="residual"></span></p>
+    <ul class="open-list" id="open-list"></ul>
+  </section>
+
+  <section class="sec monthly" id="monthly-block">
     <details id="monthly-details">
-      <summary>Per-month billing determinants and charges (168 rows)</summary>
-      <div class="monthly-controls"><label for="sel-month-sc">Scenario</label><select id="sel-month-sc" style="width:auto"></select><span class="hint" id="monthly-note"></span></div>
+      <summary>Month by month: billing demand and charges (168 rows)</summary>
+      <div class="monthly-controls"><label for="sel-month-sc">Path</label><select id="sel-month-sc"></select><span class="hint" id="monthly-note"></span></div>
       <div class="tbl-wrap"><table id="tbl-monthly"></table></div>
     </details>
   </section>
 
-  <section class="block" id="limits-block">
+  <section class="sec" id="limits-block">
     <h2>Limits</h2>
     <ul class="limits" id="limits"></ul>
   </section>
 
-  <section class="block" id="method-block">
-    <h2>Formulas</h2>
-    <p class="sub">For billing month m with d<sub>m</sub> days, contracted demand C<sub>m</sub> (kW = kVA at unity power factor) and measured on-peak demand A<sub>m</sub>:</p>
-    <pre class="formula">Rch_m = 0.75 x max(A_j : j in m-11 .. m-1, month of j in Jun-Sep)     tariff p. 169, VI.A.2
+  <section class="sec" id="method-block">
+    <details>
+      <summary>Formulas</summary>
+      <p class="sub">For billing month m with d<sub>m</sub> days, contracted demand C<sub>m</sub> (kW = kVA at unity power factor) and measured on-peak demand A<sub>m</sub>:</p>
+      <pre class="formula">Rch_m = 0.75 x max(A_j : j in m-11 .. m-1, month of j in Jun-Sep)     tariff p. 169, VI.A.2
 BT_m  = max(A_m, Rch_m, 0.85 x C_m)                                      tariff p. 169, VI.A
 BG_m  = max(A_m, Rch_m, 0.60 x C_m)                                      tariff pp. 169-170, VI.B.1
 D_m   = (2.310 x BT_m + 7.096 x BG_m) x d_m / 30                         tariff pp. 167-168, 171
@@ -199,22 +292,26 @@ Min_m(C) = (0.85 x 2.310 + 0.60 x 7.096) x C x d_m / 30                  minimum
 Exit obligation after month x  = sum of Min_m(C_m) for m > x             tariff p. 8, XXVII.E.4
 Collateral held after month x  = $1.5M/MVA x MVA x (1 - exemption) x (14 - floor(x/12)) / 14   tariff pp. 4, 6
 Unsecured exit obligation      = max(0, exit obligation - collateral held)</pre>
+    </details>
   </section>
 
-  <section class="block" id="provenance-block">
-    <h2>Every input, with its type and page</h2>
-    <div class="legend"><span><span class="pill filed">filed</span> read in the accepted tariff, order or notice</span><span><span class="pill interpretation">interpretation</span> a reading of a filed clause that could be read otherwise</span><span><span class="pill assumed">assumed</span> set by this tool</span><span><span class="pill user_input">user input</span> editable deal term</span></div>
-    <div class="tbl-wrap"><table id="tbl-provenance"></table></div>
-    <p class="sub" style="margin-top:10px">Page references are PDF pages. T = tariff, Doc. Con. Cen. 261030057. O = Final Order, Doc. Con. Cen. 251140150. N = Order for Notice and Comment, PUR-2026-00131. The source PDFs are linked, not copied into this repository.</p>
+  <section class="sec" id="provenance-block">
+    <details>
+      <summary>Every input, with its type and page</summary>
+      <div class="legend"><span><span class="pill filed">filed</span> read in the accepted tariff, order or notice</span><span><span class="pill interpretation">interpretation</span> a reading of a filed clause that could be read otherwise</span><span><span class="pill assumed">assumed</span> set by this tool</span><span><span class="pill user_input">user input</span> editable deal term</span></div>
+      <div class="tbl-wrap"><table id="tbl-provenance"></table></div>
+      <p class="sub" style="margin-top:10px">Page references are PDF pages. T = tariff, Doc. Con. Cen. 261030057. O = Final Order, Doc. Con. Cen. 251140150. N = Order for Notice and Comment, PUR-2026-00131. The source PDFs are linked, not copied into this repository.</p>
+    </details>
   </section>
-
-  <footer class="foot" id="foot"></footer>
 </main>
+<footer class="foot" id="foot"></footer>
+</div>
 
 <section class="exhibit" id="exhibit" aria-hidden="true"></section>
 
 <script src="data/dominion-gs5-2027.js"></script>
 <script src="src/engine.js"></script>
+<script src="src/chart.js"></script>
 <script src="src/ui.js"></script>
 </body>
 </html>
