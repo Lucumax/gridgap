@@ -161,13 +161,16 @@
       parts.push('<text x="' + (X(lv.mx) + 8).toFixed(1) + '" y="' + (Y(lv.floorAtMx) + lh + 4).toFixed(1) + '" class="c-lab c-floor-t">' + esc(narrow ? money(lv.floorAtMx) : model.names.floorAtMx + ' ' + money(lv.floorAtMx)) + '</text>');
       // billed while served: under the bracket top, beside the drop line; full note when it fits, the amount alone otherwise
       var room2 = Y(lv.paid) - 4 - (Y(lv.total) + 6);
-      var pl = room2 >= 3 * lh && !narrow ? [money(lv.paid)].concat(lv.paidNote) : room2 >= lh ? [money(lv.paid) + (narrow ? '' : ' billed')] : [];
+      var tiny = narrow && W < 330;
+      var pl = room2 >= 3 * lh && !narrow ? [money(lv.paid)].concat(lv.paidNote) : room2 >= lh && !tiny ? [money(lv.paid) + (narrow ? '' : ' billed')] : [];
       var plX = exA.a === 'end' ? bx - 8 : X(lv.mx) + 10;
       pl.forEach(function (line, i) {
         parts.push('<text x="' + plX.toFixed(1) + '" y="' + (Y(lv.paid) - 4 - (pl.length - 1 - i) * lh).toFixed(1) + '" class="c-lab c-scen-t' + (i === 0 ? ' c-b' : '') + '" text-anchor="' + exA.a + '">' + esc(line) + '</text>');
       });
       var midB = (lv.floorAtMx + lv.floorEnd) / 2;
-      if (narrow) {
+      if (narrow && tiny) {
+        // nothing beside the bracket at this width
+      } else if (narrow) {
         parts.push('<text x="' + (bx2 - 10).toFixed(1) + '" y="' + (Y(midB) - 2).toFixed(1) + '" class="c-lab c-brk-t c-b" text-anchor="end">' + money(lv.floorEnd - lv.floorAtMx) + '</text>' +
           (lv.equal ? '<text x="' + (bx2 - 10).toFixed(1) + '" y="' + (Y(midB) - 2 + lh).toFixed(1) + '" class="c-lab c-brk-t" text-anchor="end">= exit fee</text>' : ''));
       } else {

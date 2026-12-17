@@ -107,7 +107,7 @@ summary { cursor: pointer; color: var(--scen); font-size: 14px; margin: 2px 0 6p
 .src { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; }
 .chip { background: var(--chip-bg); border-radius: 999px; padding: 2px 10px; color: var(--chip-ink); white-space: nowrap; }
 .chip.warn { background: var(--warn-bg); color: var(--warn-ink); }
-.fact.other .big, .fact.other > p:not(.if) { opacity: .72; }
+.fact.other { border-left: 3px solid var(--rule); padding-left: 12px; }
 .if { font-size: 14px; color: var(--muted); margin: 0 0 2px !important; }
 .linkbtn { font: inherit; color: var(--scen); background: none; border: 0; padding: 0 0 0 6px; cursor: pointer; text-decoration: underline; min-height: 24px; }
 .h1x .short, h1 .short { display: none; }
@@ -183,6 +183,7 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
   .card + .card { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); padding-top: 12px; }
   .leg { display: flex; }
   .so { order: 10; margin-top: 12px; }
+  #chart-sub { order: 9; margin-top: 8px; }
   .tabs button { font-size: 14px; padding: 8px 10px; }
   .tabs .long { display: none; } .tabs .short { display: inline; }
   h1 .long { display: none; } h1 .short { display: inline; }
@@ -195,6 +196,7 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
   .actions2 { display: flex; flex-wrap: wrap; }
   #btn-theme { order: 2; margin-left: auto; min-height: 32px; padding: 5px 10px; }
   .due { order: 3; font-size: 13px; white-space: normal; flex: 1 1 100%; text-align: center; }
+  .due .dk { display: none; }
   .tabs button { font-size: 13px; padding: 8px 8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -206,7 +208,7 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
 <header class="bar">
   <span class="wm">gridgap</span>
   <span class="rec" id="rec">Dominion Energy Virginia · GS-5 · effective 1 Jan 2027</span>
-  <a class="due" id="due" target="_blank" rel="noopener">Comments due 12 Jan 2027 · PUR-2026-00131</a>
+  <a class="due" id="due" target="_blank" rel="noopener">Comments due 12 Jan 2027<span class="dk"> · PUR-2026-00131</span></a>
   <button type="button" class="btn" id="btn-theme" aria-label="Colour theme: follows the system">Theme: System</button>
   <button type="button" class="btn opt" id="btn-print">Print exhibit</button>
   <button type="button" class="btn opt" id="btn-download" title="A JSON file with every input, its type and page, the formulas, and the results, with a SHA-256 hash">Download evidence</button>

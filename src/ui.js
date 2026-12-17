@@ -447,7 +447,7 @@
     var mw = fmtNum(G.toNum(p.C) / 1000);
     $('headline').innerHTML = 'Under Dominion’s GS-5 contract terms, a ' + esc(mw) + ' MW customer’s ' + gl('demand charges', 'demand') + ' are at least <b>' +
       link(dollars(h.floor30), 'floor30') + '</b> per 30 days, ' + h.share + '% of the ' + link(dollars(h.full30), 'full30') + ' full-load amount' +
-      (p.ramp.length ? ', once the load ramp ends' : '') + '. <span class="long">Who pays any remaining cost of the grid connection is not settled in the record.</span><span class="short">Who pays the rest of the connection cost: not settled.</span>';
+      (p.ramp.length ? ', once the load ramp ends' : '') + '. <span class="long">Who pays any remaining cost of the grid connection is not settled in the record.</span><span class="short">Who pays the rest of the connection cost is not settled in the record.</span>';
     // tabs
     var hl = halfLabel(s);
     $('tab-full').innerHTML = 'Full load';
@@ -513,7 +513,7 @@
       var other = ui.view !== 'leave';
       var mva = fmtNum(G.toNum(p.kva) / 1000), left = p.releaseYears - nq.collateral.yearsReleased;
       var perMVA = '$' + +(G.toNum(p.collPerMVA) / 1e6).toFixed(4) + 'M';
-      out.push('<div class="fact' + (other ? ' other' : '') + '">' + (other ? '<p class="if">If service ended ' + esc(afterPhrase(s.mx)) + ' <button type="button" class="linkbtn" data-view="leave">Show that path</button></p>' : '') + '<div class="big">' + link(fmtM(h.exitE), 'exit') + '</div><p>' + gl('Exit fee', 'exit') + ' if service ends ' + esc(afterPhrase(s.mx)) + '. ' +
+      out.push('<div class="fact' + (other ? ' other' : '') + '">' + (other ? '<p class="if">Leaving path only <button type="button" class="linkbtn" data-view="leave">Show it</button></p>' : '') + '<div class="big">' + link(fmtM(h.exitE), 'exit') + '</div><p>' + gl('Exit fee', 'exit') + ' if service ends ' + esc(afterPhrase(s.mx)) + '. ' +
         gl('Collateral', 'coll') + ' held then, ' + link(fmtM(nq.collateral.value), 'coll') + ', ' + covers + ' With the ' + exPct + '% ' + gl('exemption', 'exempt') + ', ' + qcov + '</p>' +
         det('coll', 'Details', esc(perMVA) + ' per MVA of contracted capacity: ' + esc(mva) + ' MVA = ' + esc(fmtM(nq.collateral.requirement).replace(/.00M$/, 'M')) + '. It is released 1/' + p.releaseYears + ' a year, so ' + left + '/' + p.releaseYears + ' remains ' + esc(afterPhrase(s.mx)) + ': ' + esc(fmtM(nq.collateral.value)) +
           '. With the exemption, ' + pctOf(G.sub(G.q(1), p.exemption)) + '% of that is held: ' + esc(fmtM(ql.collateral.value)) + '. The exemption applies with a credit rating of at least BBB- from S&amp;P and Baa3 from Moody’s, a parental guaranty, or liquidity above 10 times the requirement.') +
@@ -521,7 +521,7 @@
     } else {
       out.push('<div class="fact"><div class="big">Not computed</div><p>' + esc(r.refusals.S2 || 'The early-exit path is refused for these inputs.') + '</p></div>');
     }
-    out.push('<div class="fact"><div class="big">Not settled</div><p>Who pays any remaining connection cost is not settled in the record. Dominion’s pending proposal sizes a credit with an ' + gl('85% minimum transmission revenue', 'min85') +
+    out.push('<div class="fact"><div class="big">Not settled</div><p>Who pays any remaining connection cost is not settled in the record. Dominion’s pending proposal would calculate a credit using an ' + gl('85% minimum transmission revenue', 'min85') +
       ' over 14 years. For this customer, the GS-5 transmission floor over the term is ' + link(fmtM(r.front.floorT_term), 'floorT') + '. The proposal does not state the credit’s size.</p>' +
       det('word', 'Show wording', 'Notice p. 2: “' + esc(FILED.fields['ciac.credit_basis'].quote) + '.”') +
       '<div class="src">' + srcLink('Proposal: Case PUR-2026-00131, p. 2', 'ciac') + '<span class="chip">not settled in the record</span></div></div>');
