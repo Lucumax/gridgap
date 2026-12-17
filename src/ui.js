@@ -72,27 +72,53 @@
   // ---------------------------------------------------------------- state
   var state = { data: null, settings: null, result: null, hash: null, generatedAt: null };
 
+  /** Read a numeric input; blank or non-numeric input is an error, never a silent zero. */
+  function need(id, label, opts) {
+    var raw = String($(id).value).trim();
+    if (raw === '') throw new Error(label + ' is blank.');
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(raw)) throw new Error(label + ' is not a plain number: "' + raw + '".');
+    var v = Number(raw);
+    if (opts && opts.integer && !Number.isInteger(v)) throw new Error(label + ' must be a whole number of months.');
+    if (opts && opts.min !== undefined && v < opts.min) throw new Error(label + ' must be at least ' + opts.min + '.');
+    if (opts && opts.max !== undefined && v > opts.max) throw new Error(label + ' must be at most ' + opts.max + '.');
+    return raw;
+  }
+  var pct = function (raw) { return G.toNum(G.div(G.dec(raw), G.q(100))); };
+
   function readForm() {
     var d = JSON.parse(JSON.stringify(FILED));
     var f = d.fields;
-    var mw = $('in-mw').value.trim();
-    f.contracted_demand_kw.value = mw === '' ? NaN : Number(G.mul(G.dec(mw), G.q(1000)).n) / Number(G.mul(G.dec(mw), G.q(1000)).d);
-    f.power_factor.value = Number($('in-pf').value);
-    var st = $('in-start').value; f.esa_start_date.value = st ? st + '-01' : '';
+    f.contracted_demand_kw.value = G.toNum(G.mul(G.dec(need('in-mw', 'Contracted demand', { min: 0.001 })), G.q(1000)));
+    f.power_factor.value = Number(need('in-pf', 'Power factor', { min: 0.01, max: 1 }));
+    var st = $('in-start').value; if (!st) throw new Error('ESA start month is blank.');
+    f.esa_start_date.value = st + '-01';
     var ramp = $('in-ramp').value.trim();
-    f.ramp_schedule.value = ramp ? ramp.split(/[,\s]+/).filter(Boolean).map(function (x) { return G.toNum(G.div(G.dec(x), G.q(100))); }) : [];
-    f['rate.transmission_demand_usd_per_kw_30d'].value = Number($('in-pT').value);
-    f['rate.onpeak_generation_usd_per_kw_30d'].value = Number($('in-pG').value);
-    f['min_pct.transmission'].value = G.toNum(G.div(G.dec($('in-minT').value || '0'), G.q(100)));
-    f['min_pct.generation'].value = G.toNum(G.div(G.dec($('in-minG').value || '0'), G.q(100)));
-    f.collateral_usd_per_mva.value = Number($('in-coll').value);
+    f.ramp_schedule.value = ramp ? ramp.split(/[,\s]+/).filter(Boolean).map(function (x) {
+      if (!/^\d+(\.\d+)?$/.test(x)) throw new Error('Load ramp entries must be percentages, e.g. 25, 50, 75, 100.');
+      return pct(x);
+    }) : [];
+    f['rate.transmission_demand_usd_per_kw_30d'].value = Number(need('in-pT', 'Transmission demand rate', { min: 0 }));
+    f['rate.onpeak_generation_usd_per_kw_30d'].value = Number(need('in-pG', 'On-peak generation demand rate', { min: 0 }));
+    f['min_pct.transmission'].value = pct(need('in-minT', 'Transmission minimum', { min: 0, max: 100 }));
+    f['min_pct.generation'].value = pct(need('in-minG', 'Generation minimum', { min: 0, max: 100 }));
+    f.collateral_usd_per_mva.value = Number(need('in-coll', 'Collateral per MVA', { min: 0 }));
     f.credit_preset.value = $('in-preset').value;
     var s = {
-      mu: Number($('in-mu').value), u: String(G.toNum(G.div(G.dec($('in-u').value || '0'), G.q(100)))),
-      reductionEnabled: $('in-red').checked, noticeMonth: Number($('in-notice').value),
-      mx: Number($('in-mx').value), preset: $('in-preset').value, mode: $('in-mode').value
+      mu: Number(need('in-mu', 'Underutilization start month', { integer: true, min: 1, max: 168 })),
+      u: String(pct(need('in-u', 'Measured demand after underutilization starts', { min: 0, max: 100 }))),
+      reductionEnabled: $('in-red').checked,
+      noticeMonth: $('in-red').checked ? Number(need('in-notice', 'Reduction notice month', { integer: true, min: 1 })) : Number($('in-notice').value) || G.DEFAULT_SCENARIOS.noticeMonth,
+      mx: Number(need('in-mx', 'Termination month', { integer: true, min: 1 })), preset: $('in-preset').value, mode: $('in-mode').value
     };
     return { data: d, settings: s };
+  }
+
+  var OUTPUT_IDS = ['answers', 'tbl-scenarios', 'tbl-transmission', 'tbl-monthly', 'exhibit'];
+  function clearOutputs() {
+    OUTPUT_IDS.forEach(function (id) { $(id).innerHTML = ''; });
+    $('answers').innerHTML = '<article class="card unknown"><h3>No results</h3><p>Fix the input named in the red banner above. Nothing is shown while any input is invalid, so no stale number stays on screen.</p></article>';
+    state.result = null; state.hash = null;
+    renderFoot();
   }
 
   function fillForm() {
@@ -132,6 +158,9 @@
   function render() {
     var err = $('banner-error');
     var form;
+    var edited = editedFiled();
+    $('banner-edited').hidden = edited.length === 0;
+    state.edited = edited;
     try {
       form = readForm();
       state.result = G.computeAll(form.data, form.settings);
@@ -140,11 +169,9 @@
     } catch (e) {
       err.textContent = 'Cannot compute with these inputs. ' + e.message;
       err.hidden = false;
+      clearOutputs();
       return;
     }
-    var edited = editedFiled();
-    $('banner-edited').hidden = edited.length === 0;
-    state.edited = edited;
     state.generatedAt = new Date().toISOString();
     renderFront();
     renderScenarios();
@@ -179,7 +206,7 @@
     // 1. transmission floor
     cards.push('<article class="card"><h3>1. Transmission floor</h3>' +
       '<div class="lead">' + n($$(f.floorT_term), 'floorT') + '</div>' +
-      '<p>over the 14-year term (' + r.runs.S0.totals.days.toLocaleString('en-US') + ' billing days at ' + kw(G.mul(p.minT, p.C)) + ' kW).</p>' +
+      '<p>over the 14-year term (' + r.runs.S0.totals.days.toLocaleString('en-US') + ' billing days at ' + (p.ramp.length ? '85% of contracted demand after the ramp' : kw(G.mul(p.minT, p.C)) + ' kW') + ').</p>' +
       '<p>' + n($$(f.floorT_30d), 'floorT') + ' per 30 days; ' + n($$(f.floorT_365d), 'floorT') + ' per 365 days (' +
       n($$(G.div(f.floorT_365d, mw)), 'perMW') + ' per MW).</p>' +
       '<p>Full-load transmission revenue over the same term: ' + n($$(f.fullT_term), 'fullT') + '.</p></article>');
@@ -318,6 +345,7 @@
 
   // ---------------------------------------------------------------- exhibit (print)
   function renderExhibit() {
+    if (!state.result) return;
     var r = state.result, p = r.params, fields = state.data.fields, s = r.settings;
     var notes = [
       'Demand charges: tariff pp. 167-168 (GS-5 II.B.1.a.3 $7.096/kW, II.B.3.c $2.310/kW), billing determinants pp. 169-170 (VI.A, VI.B.1: highest of measured, 75% summer ratchet, 85% / 60% of contracted demand), proration p. 171 (VII).',
@@ -406,7 +434,10 @@
     $('form').addEventListener('change', schedule);
     $('sel-month-sc').addEventListener('change', renderMonthly);
     $('btn-reset').addEventListener('click', function () { fillForm(); render(); });
-    $('btn-print').addEventListener('click', function () { renderExhibit(); window.print(); });
+    $('btn-print').addEventListener('click', function () {
+      if (!state.result) { $('banner-error').hidden = false; return; }
+      renderExhibit(); window.print();
+    });
     $('btn-download').addEventListener('click', download);
     window.addEventListener('beforeprint', renderExhibit);
     render();
