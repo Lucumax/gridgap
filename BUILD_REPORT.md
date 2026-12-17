@@ -6,17 +6,59 @@ Built Thu 17 Dec 2026 in one Claude Code session from `mozilla-poc-spec-v2-2026-
 
 | Deliverable | State |
 |---|---|
-| `index.html` | Opens from disk with no network and no build step. Front page answers the PUR-2026-00131 question for the default deal; every number links to the PDF page it rests on (page tags T/O/N beside each). Editable inputs recompute live; scenario table with the five outputs; transmission-only line; 168-row monthly table; limits; formulas; full provenance table. |
+| `index.html` | Opens from disk with no network and no build step. Front page answers the PUR-2026-00131 question for the default deal, framing the transmission floor as a benchmark for the proposed credit; every dollar figure links to a PDF page it rests on (page tags T/O/N beside each). Editable inputs recompute live; scenario table with the five outputs; transmission-only line; 168-row monthly table; limits; formulas; full provenance table. |
 | Print exhibit | One US-letter page in Chrome (checked by headless print-to-PDF): title block, question, deal, five outputs per scenario, transmission line, other credit preset, UNDETERMINED box, page-cited inputs with type, limits, footnotes, inputs SHA-256, engine version, timestamp. |
 | Evidence JSON | `engine_version, generated_at, inputs (with provenance), inputs_sha256, scenarios, results (five outputs + 168 monthly rows each), limits, unknowns, sources`. Its hash equals the exhibit's. |
-| `src/engine.js` | The only engine, used by the page and the tests. Exact rational arithmetic (BigInt), rounded to cents only for display. |
-| `data/dominion-gs5-2027.json` | 43 fields (34 filed, 5 user input, 3 assumed, 1 interpretation), each `{value, unit, type, source, page, section, quote, note}`; both collateral sources (tariff per MVA, order per MW). `data/dominion-gs5-2027.js` is a generated copy the page loads; a test keeps them identical. |
-| Tests | `node --test`: golden F1-F11 and G1-G6, validation, ramp bounds, MW/MVA, hashing, data sync, wording. |
+| `src/engine.js` | The only engine, used by the page and the tests. Exact rational arithmetic (BigInt), rounded to cents only for display. Refuses, with a reason, inputs outside the record: under 25 MW, ESA start before 1 Jan 2027, power factor other than 1, a reduction combined with a ramp, a reduction that breaches XXVII.E.3.c. |
+| `data/dominion-gs5-2027.json` | 45 fields (36 filed, 5 user input, 3 assumed, 1 interpretation), each `{value, unit, type, source, page, section, quote, note}`; both collateral sources (tariff per MVA, order per MW). `data/dominion-gs5-2027.js` is a generated copy the page loads; a test keeps them identical. |
+| Tests | `node --test`: 34 tests. Golden F1-F11 and G1-G6, validation, applicability refusals, ramp bounds, ratchet by component, hashing, data sync, wording (with a self-test of the scanner). |
 | Docs | `README.md` (all section 4.5 parts, interim AI disclosure), `docs/sources.md` (quotes and pages, SHA-256 of each PDF read), `docs/review-log.md`, `LICENSE` (MIT), `LICENSE-DATA` (CC BY 4.0). |
 
 ## Test results
 
-CODEX_PENDING_TESTS
+Run with `node --test` (Node 24.18.0 here; no dependencies). Output after all fixes:
+
+```
+✔ F1: 30-day period at full demand = $940,600.00
+✔ F2: 30-day, measured 50,000 kW, no prior summer peak = $622,110.00
+✔ F3: 30-day, measured 50,000 kW after a 100,000 kW summer peak = $728,550.00; F3 - F2 = $106,440.00
+✔ F4: floor per MW over 365 days = $75,690.05; full-load equivalent $114,439.67
+✔ F5: calendar proration, Jan 2027, Feb 2027, CY2027 and CY2027 floor
+✔ F6: S0 full load over 14 calendar years (5,114 days) = $160,340,946.67
+✔ F7: S1 half load from month 13: billed, difference, CY2028, ratchet uplift Jan-Aug 2028
+✔ F8 (spec as written): notice at signing with half load from month 13 is refused under XXVII.E.3.c
+✔ F8 (re-derived): notice served in month 13, reduction from month 49
+✔ F9: S2 termination after month 60: paid, difference, exit obligation
+✔ F10: S2 collateral at exit and unsecured exit obligation, both presets
+✔ F11: transmission-only floor (front page)
+✔ Front page residual is always UNDETERMINED text, never a number
+✔ G1: full load, fixture mode
+✔ G2: measured 50 MW throughout, no reduction
+✔ G3 (corrected): measured 50 MW throughout, 20% reduction from month 37
+✔ G4: terminate after month 60, revenue difference and exit obligation (paid-exit $0 is definitional, not computed)
+✔ G5: as G4, qualifying credit (70% exemption)
+✔ G6: as G4, no exemption
+✔ Data: every field has a type; every filed field has a source and page; both collateral sources present
+✔ Data: filed pages match spec section 1
+✔ validateDeal throws a readable error on a missing type
+✔ validateDeal throws a readable error on a filed field with no page
+✔ Ramp bounds from tariff p. 6 are enforced
+✔ Only unity power factor is implemented (kW/kVA basis at other power factors is not in the record)
+✔ Applicability: below 25 MW and ESA starts before 1 Jan 2027 are refused
+✔ A 20% reduction combined with a load ramp is refused
+✔ Scenario months must be whole numbers in range
+✔ Ratchet uplift is reported by component
+✔ GS-5 consent and continued-eligibility conditions are recorded from tariff p. 165
+✔ sha256 matches node:crypto and the evidence hash covers the inputs
+✔ data/dominion-gs5-2027.js carries exactly the JSON file
+✔ No banned wording anywhere in the repository (spec section 6)
+✔ The scanner catches banned prose, including outside CSS, and exempts only one CSS layout declaration
+ℹ tests 34
+ℹ pass 34
+ℹ fail 0
+```
+
+Every golden number in spec section 5 passes to within $0.01, except F8, which the tariff does not allow as written (see divergence 1); its replacement passes.
 
 ## Divergences from the spec
 
@@ -32,7 +74,9 @@ CODEX_PENDING
 
 ## Known limits
 
-- Two base demand components only; rates constant; unity power factor by default; nominal dollars; transmission voltage only.
+- Two base demand components only; rates constant; unity power factor only; nominal dollars; transmission voltage only.
+- Stays-on-GS-5 conditions (load factor, p. 165 I.D) are stated, not tested. The reduction check uses measured on-peak demand as the all-hours maximum, and assumes the Company consents (p. 165 I.C).
+- Pressing Ctrl+P (instead of the Print exhibit button) straight after an edit can print "computing" in place of the hash; the button waits for it.
 - No CIAC arithmetic, by design. Residual cost is always UNDETERMINED text.
 - Ramp is editable and bounded by the filed rules, but no golden number covers it.
 - Headless Chrome cannot go below a 512 px viewport, so phone width was checked at 512 px (no horizontal overflow), not at 390 px.
@@ -46,4 +90,10 @@ CODEX_PENDING
 
 ## 3-minute walkthrough script
 
-WALKTHROUGH_PENDING
+About three minutes. Open `index.html` by double-clicking it (Chrome).
+
+1. **The question (0:00-0:30).** Read the quote block aloud: the live PUR-2026-00131 proposal, comments due 12 Jan 2027. Say: "The tool does not calculate the CIAC. It prices the GS-5 transmission floor the proposal points to, from the accepted tariff, and lists what the record leaves open."
+2. **The four answers (0:30-1:15).** Card 1: $33,471,130.00 over 14 years. Hover a number to see its pages; click one to open the tariff PDF at that page (for example the $196,350.00 opens p. 168, the $2.310 rate). Card 2: half load from month 13; the transmission floor binds, and the summer ratchet keeps $865,712.00 of generation charges in 2028. Card 3: exit after month 60, exit obligation $68,183,256.00, collateral $96.4M or $28.9M, unsecured $0.00 or $39.25M. Card 4: residual cost UNDETERMINED, always text.
+3. **Edit three inputs (1:15-2:00).** (a) Change "Service ends after month" from 60 to 36: every output recomputes; collateral drops after three releases. (b) Tick "Add S1b" and set the notice month to 1: the row is refused, citing tariff p. 7, XXVII.E.3.c, because measured demand in months 1-12 is 100 MW. Set it back to 13: the reduction is allowed and the minimum contract exit fee appears, labelled interpretation. (c) Change the transmission rate from 2.310 to 2.5: the amber USER-EDITED INPUTS banner appears, and the provenance table marks the field "edited; filed T p. 168". Click "Reset to the filed record".
+4. **Print and download (2:00-2:30).** Click "Print exhibit": one US-letter page with the five outputs, page-cited inputs, limits and the inputs SHA-256. Cancel. Click "Download evidence JSON": the file name starts with the same hash.
+5. **Tests (2:30-3:00).** In a terminal in the `gridgap` folder: `node --test`. 34 pass, including F1-F11 and G1-G6 to the cent and the wording scan.

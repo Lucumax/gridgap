@@ -62,7 +62,7 @@ test('No banned wording anywhere in the repository (spec section 6)', () => {
   assert.deepEqual(hits, [], 'Banned wording found:\n' + hits.join('\n'));
 });
 
-test('The scanner catches banned prose, including outside CSS, and exempts only CSS gap declarations', () => {
+test('The scanner catches banned prose, including outside CSS, and exempts only one CSS layout declaration', () => {
   assert.equal(scan('a.md', 'Gap: the residual').length, 1, 'a prose heading with a colon is still caught');
   assert.equal(scan('a.md', 'there is a gap here').length, 1);
   assert.equal(scan('a.css', '.x { display: flex; gap: 8px; }').length, 0);
