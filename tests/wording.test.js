@@ -1,4 +1,4 @@
-// Wording discipline (spec v2, section 6). Greps every text file in the repo,
+// Wording discipline (spec v2, section 6). Greps every text file in the repository,
 // except this file, which has to hold the list.
 'use strict';
 const test = require('node:test');
@@ -12,9 +12,7 @@ const TEXT = /\.(js|json|html|css|md|txt)$/i;
 const SKIP_DIRS = new Set(['.git', 'node_modules']);
 
 const BANNED = [
-  // The CSS layout property (gap:, row-gap:, column-gap:) is code, not wording; it is the only exemption.
-  [/\bgaps?\b(?!\s*:)/i, 'gap'],
-  [/unallocated gap/i, 'unallocated gap'],
+  [/\bgaps?\b/i, 'gap'],
   [/\bexposures?\b/i, 'exposure'],
   [/\bstranded\b/i, 'stranded'],
   [/uncovered cost/i, 'uncovered cost'],
@@ -29,6 +27,10 @@ const BANNED = [
   [/—/, 'em dash']
 ];
 
+// The only exemption: the CSS layout property ("gap: 8px", "row-gap: 4px"), and only
+// inside a .css file or an HTML <style> block. Strip such declarations before checking.
+const CSS_GAP = /(^|[\s;{])(row-|column-)?gap\s*:\s*[^;}]*/gi;
+
 function walk(dir, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (SKIP_DIRS.has(e.name)) continue;
@@ -39,19 +41,32 @@ function walk(dir, out) {
   return out;
 }
 
+function scan(name, text) {
+  const hits = [];
+  const isCss = /\.css$/i.test(name), isHtml = /\.html$/i.test(name);
+  let inStyle = false;
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (isHtml && /<style[\s>]/i.test(line)) inStyle = true;
+    const checked = (isCss || inStyle) ? line.replace(CSS_GAP, '$1') : line;
+    if (isHtml && /<\/style>/i.test(line)) inStyle = false;
+    for (const [re, label] of BANNED) {
+      if (re.test(checked)) hits.push(`${name}:${i + 1} uses "${label}": ${line.trim().slice(0, 120)}`);
+    }
+  });
+  return hits;
+}
+
 test('No banned wording anywhere in the repository (spec section 6)', () => {
   const hits = [];
-  for (const file of walk(ROOT, [])) {
-    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
-    lines.forEach((line, i) => {
-      for (const [re, label] of BANNED) {
-        if (re.test(line)) hits.push(`${path.relative(ROOT, file)}:${i + 1} uses "${label}": ${line.trim().slice(0, 120)}`);
-      }
-    });
-  }
+  for (const file of walk(ROOT, [])) hits.push(...scan(path.relative(ROOT, file), fs.readFileSync(file, 'utf8')));
   assert.deepEqual(hits, [], 'Banned wording found:\n' + hits.join('\n'));
 });
 
-test('The repository name is the only place "gap" appears, and only as part of "gridgap"', () => {
-  assert.ok(!/\bgap\b/i.test('gridgap'));
+test('The scanner catches banned prose, including outside CSS, and exempts only CSS gap declarations', () => {
+  assert.equal(scan('a.md', 'Gap: the residual').length, 1, 'a prose heading with a colon is still caught');
+  assert.equal(scan('a.md', 'there is a gap here').length, 1);
+  assert.equal(scan('a.css', '.x { display: flex; gap: 8px; }').length, 0);
+  assert.equal(scan('a.html', '<style>\n.x { row-gap: 4px; }\n</style>\n<p>gap: in prose</p>').length, 1);
+  assert.equal(scan('a.md', 'the repository is called gridgap').length, 0);
+  assert.equal(scan('a.md', 'an em dash — here').length, 1);
 });

@@ -135,7 +135,7 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
     <h1>What is the GS-5 transmission floor worth, and what does the record leave open?</h1>
     <blockquote class="question" id="question"></blockquote>
     <p class="deal-line" id="deal-line"></p>
-    <p class="not-calc">This page does not calculate a contribution in aid of construction (CIAC). It shows the revenue side of the proposed credit from the filed sheets, and lists what the record does not yet contain.</p>
+    <p class="not-calc">This page does not calculate a contribution in aid of construction (CIAC), and the proposal is not final. It shows the GS-5 transmission floor from the filed sheets as a benchmark for the proposed credit, whose actual calculation is not yet set, and lists what the record does not yet contain.</p>
   </section>
 
   <section class="answers" id="answers" aria-live="polite"></section>
@@ -145,8 +145,8 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
     <p class="sub">Edit any input; every output recomputes immediately. Values from the accepted tariff are marked <span class="pill filed">filed</span>. Changing one turns on the USER-EDITED INPUTS banner.</p>
     <form class="form" id="form" autocomplete="off" onsubmit="return false">
       <div class="grp">Deal</div>
-      <label class="f">Contracted demand (MW)<input type="number" id="in-mw" min="1" step="1"><span class="hint">user input; 100 MW is the PUR-2026-00131 threshold</span></label>
-      <label class="f">Power factor<input type="number" id="in-pf" min="0.5" max="1" step="0.01"><span class="hint">assumed; capacity in MVA = MW / power factor</span></label>
+      <label class="f">Contracted demand (MW)<input type="number" id="in-mw" min="25" max="10000" step="1"><span class="hint">user input; 25 MW minimum (tariff p. 3); 100 MW is the PUR-2026-00131 threshold</span></label>
+      <label class="f">Power factor<input type="number" id="in-pf" value="1" readonly aria-readonly="true"><span class="hint">assumed and fixed: only unity is implemented, so MVA = MW</span></label>
       <label class="f">ESA start month<input type="month" id="in-start"><span class="hint">user input; billing periods are calendar months</span></label>
       <label class="f">Load ramp (% by contract year)<input type="text" id="in-ramp" placeholder="blank = 100% at connection"><span class="hint">e.g. 25, 50, 75, 100; filed bounds: up to 4 years, 20% a year minimum</span></label>
       <div class="grp">Scenarios</div>

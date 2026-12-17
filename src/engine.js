@@ -129,9 +129,16 @@
     var f = function (k) { return data.fields[k].value; };
     if (f('voltage_class') !== 'transmission') throw new Error('Only transmission voltage (69 kV or above) is implemented in this version.');
     var pf = dec(f('power_factor'));
-    if (cmp(pf, ZERO) <= 0 || cmp(pf, q(1)) > 0) throw new Error('Power factor must be above 0 and at most 1.');
+    // The tariff states minimums on kVA capacity (p. 4, XXVII.C) but bills demand in kW (p. 169, VI).
+    // How an ESA converts between them at a non-unity power factor is not in the record, so only
+    // unity is implemented: 1 MW = 1 MVA.
+    if (cmp(pf, q(1)) !== 0) throw new Error('Only unity power factor (1.00) is implemented: the kW/kVA basis of the minimums at other power factors depends on ESA terms not in the record.');
     var C = dec(f('contracted_demand_kw'));
-    if (cmp(C, ZERO) <= 0) throw new Error('Contracted demand must be positive.');
+    if (cmp(C, q(25000)) < 0) throw new Error('Contracted demand below 25 MW is outside the High Load Customer terms (tariff p. 3, XXVII.A) and GS-5 (tariff p. 165, I.D.2).');
+    if (cmp(C, q(10000000)) > 0) throw new Error('Contracted demand above 10,000 MW is outside the range this prototype checks.');
+    var startM = /^(\d{4})-(\d{2})-01$/.exec(String(f('esa_start_date')));
+    if (!startM || Number(startM[2]) < 1 || Number(startM[2]) > 12) throw new Error('ESA start date must be the first day of a valid month, YYYY-MM-01.');
+    if (String(f('esa_start_date')) < '2027-01-01') throw new Error('ESA start before 1 Jan 2027: the accepted sheets are effective for usage on and after 1 Jan 2027 and the collateral and term rules apply to ESAs signed from then (tariff pp. 4, 6).');
     var term = Number(f('contract_term_months'));
     var ramp = (f('ramp_schedule') || []).map(dec);
     validateRamp(ramp);
@@ -188,6 +195,8 @@
     if (!m) throw new Error('ESA start date must look like YYYY-MM-01.');
     if (m[3] && m[3] !== '01') throw new Error('ESA start date must be the first day of a month.');
     var y = parseInt(m[1], 10), mo = parseInt(m[2], 10);
+    if (mo < 1 || mo > 12) throw new Error('ESA start month must be between 01 and 12.');
+    if (!Number.isInteger(n) || n < 1) throw new Error('Number of billing periods must be a positive whole number.');
     var out = [];
     for (var i = 0; i < n; i++) {
       var yy = y + Math.floor((mo - 1 + i) / 12);
@@ -254,19 +263,23 @@
     var n = p.term;
     var origC = [], C = [], A = [];
     var reduction = null;
+    var intIn = function (v, lo, hi, label) {
+      if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(label + ' must be a whole number from ' + lo + ' to ' + hi + '.');
+    };
     if (sc.kind === 'S1' && sc.reduction && sc.reduction.enabled) {
       var nm = Number(sc.reduction.noticeMonth);
-      if (!(nm >= 1)) throw new Error('Reduction notice month must be 1 or later.');
+      intIn(nm, 1, n, 'Reduction notice month');
+      if (p.ramp.length) throw new Error('The 20% reduction is not combined with a load ramp in this version: the tariff does not say which capacity a reduction during the ramp applies to.');
       var eff = nm + p.noticeMonths;
       if (eff > n) throw new Error('A notice served in month ' + nm + ' takes effect in month ' + eff + ', after the ' + n + '-month term; the reduction never applies.');
       reduction = { noticeMonth: nm, effectiveMonth: eff };
     }
     if (sc.kind === 'S1') {
-      if (!(sc.mu >= 1 && sc.mu <= n)) throw new Error('Underutilization start month must be between 1 and ' + n + '.');
+      intIn(sc.mu, 1, n, 'Underutilization start month');
       var u = dec(sc.u);
       if (cmp(u, ZERO) < 0 || cmp(u, q(1)) > 0) throw new Error('Utilization must be between 0% and 100%.');
     }
-    if (sc.kind === 'S2' && !(sc.mx >= 1 && sc.mx < n)) throw new Error('Termination month must be between 1 and ' + (n - 1) + '.');
+    if (sc.kind === 'S2') intIn(sc.mx, 1, n - 1, 'Termination month');
 
     for (var m = 1; m <= n; m++) {
       var c0 = rampedC(p, m);
@@ -286,7 +299,7 @@
       if (cmp(reducedC, maxA) < 0) {
         throw new Error('Reduction refused under tariff p. 7, XXVII.E.3.c: contract capacity after reduction (' + fmtKW(reducedC) +
           ' kW) would be less than the maximum measured demand over the 36-month notice period, months ' +
-          reduction.noticeMonth + '-' + (reduction.effectiveMonth - 1) + ' (' + fmtKW(maxA) + ' kW). Serve notice later or lower measured demand.');
+          reduction.noticeMonth + '-' + (reduction.effectiveMonth - 1) + ' (' + fmtKW(maxA) + ' kW, taking the scenario\'s measured on-peak demand as the maximum measured demand). Serve notice later or lower measured demand.');
       }
     }
 
@@ -342,7 +355,7 @@
     if (sc.kind === 'S2') {
       var E = run.totals.exitE;
       var K = collateralAt(p, sc.mx, preset);
-      out.exit = { status: 'value', value: E, label: 'filed rule (tariff p. 8, XXVII.E.4, first paragraph)' };
+      out.exit = { status: 'value', value: E, label: 'filed rule (tariff p. 8, XXVII.E.4, first paragraph), two modelled components only; ESA terms and capacity reassignment not modelled' };
       out.collateral = { status: 'value', value: K.held, preset: preset, requirement: K.requirement, yearsReleased: K.yearsReleased };
       var U = sub(E, K.held);
       out.unsecured = { status: 'value', value: cmp(U, ZERO) > 0 ? U : ZERO };
@@ -351,8 +364,8 @@
       var fee = sub(run.totals.minOrig, run.totals.D);
       out.exit = {
         status: 'value', value: cmp(fee, ZERO) > 0 ? fee : ZERO,
-        label: 'interpretation (tariff p. 8, XXVII.E.4, second paragraph), assessed at the end of the term',
-        caveat: "The clause defines the fee as the difference between nominal demand-charge payments and original-demand minimum charges; this tool reads 'payments' as all demand charges billed under the two modelled components. Another reading is possible."
+        label: 'interpretation (tariff p. 8, XXVII.E.4, second paragraph), projected as if service ends when the 14-year term expires',
+        caveat: "The clause defines the fee as the difference between nominal demand-charge payments and original-demand minimum charges; this tool reads 'payments' as all demand charges billed under the two modelled components, and assumes they are paid. Another reading is possible: crediting only the minimum charges of the reduced capacity gives a larger fee; counting PJM capacity charges as payments gives a smaller one."
       };
       out.collateral = { status: 'not modelled', value: null, preset: preset, note: 'No termination is modelled; the fee is computed at the end of the term.' };
       out.unsecured = { status: 'not modelled', value: null };
@@ -411,21 +424,23 @@
     return { params: p, settings: s, scenarios: list, runs: runs, summaries: summaries, refusals: refusals, s2Presets: bothPresets, front: front };
   }
 
-  /** Ratchet uplift: generation billed above max(measured, floor) because of the ratchet. */
+  /**
+   * Ratchet uplift: charges billed above max(measured, floor) because of the summer
+   * ratchet, by component (transmission and generation).
+   */
   function ratchetUplift(p, run) {
-    var total = ZERO, days = 0, first = null, last = null;
+    var t = ZERO, g = ZERO, days = 0, first = null, last = null;
     run.rows.forEach(function (r) {
       if (!r.served) return;
-      var floorG = mul(p.minG, r.C);
-      var without = max(r.A, floorG);
-      if (cmp(r.BG, without) > 0) {
-        total = add(total, mul(mul(p.pG, sub(r.BG, without)), div(q(r.days), p.divisor)));
-        days += r.days;
-        if (!first) first = r.label;
-        last = r.label;
-      }
+      var pr = div(q(r.days), p.divisor);
+      var upT = sub(r.BT, max(r.A, mul(p.minT, r.C)));
+      var upG = sub(r.BG, max(r.A, mul(p.minG, r.C)));
+      var hit = false;
+      if (cmp(upT, ZERO) > 0) { t = add(t, mul(mul(p.pT, upT), pr)); hit = true; }
+      if (cmp(upG, ZERO) > 0) { g = add(g, mul(mul(p.pG, upG), pr)); hit = true; }
+      if (hit) { days += r.days; if (!first) first = r.label; last = r.label; }
     });
-    return { value: total, days: days, first: first, last: last };
+    return { value: add(t, g), transmission: t, generation: g, days: days, first: first, last: last };
   }
 
   /** Billed demand charges in one calendar year. */
@@ -454,7 +469,10 @@
   var LIMITS = [
     'Two base demand components only: transmission demand and on-peak generation demand. Not included: PJM capacity, off-peak generation demand, kWh charges, rkVA, the basic customer charge, riders.',
     'Rates held constant at 1 Jan 2027 levels.',
-    'Unity power factor: 1 MW = 1 MVA. The tariff states minimums and collateral on kVA capacity.',
+    'Unity power factor only: 1 MW = 1 MVA. The tariff states minimums and collateral on kVA capacity; other power factors depend on ESA terms not in the record.',
+    'Assumes the customer stays on GS-5 throughout: contracted demand of 25 MW or more and the load-factor condition of tariff p. 165, I.D, which this tool does not test.',
+    'A contract reduction needs the Company\'s express written consent (tariff p. 165, I.C); S1b assumes it is given. The reduction check takes the scenario\'s measured on-peak demand as the maximum measured demand in all hours.',
+    'The exit obligation and collateral cover the two modelled components under the tariff only; ESA terms and capacity reassignment are not modelled.',
     'Nominal, undiscounted dollars.',
     'Contractual floors and billed revenue only. These are not costs.',
     'No ESA or construction-letter terms are modelled; none were available.',

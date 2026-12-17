@@ -25,6 +25,7 @@ body { font: 7.4pt/1.32 "Segoe UI", system-ui, Arial, sans-serif; color: #000; }
 .ex-in { font-size: 6.2pt; }
 .ex-in td, .ex-in th { padding: 0.9pt 2.5pt; }
 .ex-in td:nth-child(2) { text-align: left; }
+.ex-in td:last-child, .ex-in td:nth-child(3) { white-space: nowrap; }
 .ex-limits { border: 0.8pt solid #000; padding: 2.5pt 4pt; font-size: 6.3pt; margin: 3pt 0; }
 .ex-notes { font-size: 6.2pt; margin: 2pt 0; padding-left: 12pt; }
 .ex-notes li { margin: 0.5pt 0; }

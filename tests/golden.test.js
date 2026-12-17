@@ -196,7 +196,9 @@ test('G3 (corrected): measured 50 MW throughout, 20% reduction from month 37', (
   money(r.runs.S1b.rows[36].D, 522000);
 });
 
-test('G4: terminate after month 60, revenue difference and exit obligation', () => {
+// G4 in the spec also shows "unsecured $0 (exit fee paid)". That is definitional (a paid fee leaves
+// nothing unsecured) and the engine has no paid-exit switch; G4 covers the difference and the fee only.
+test('G4: terminate after month 60, revenue difference and exit obligation (paid-exit $0 is definitional, not computed)', () => {
   const r = fixture({ mx: 60 });
   money(r.summaries.S2.billed, 54000000);
   money(r.summaries.S2.revenueDifference, 97200000);
@@ -264,9 +266,45 @@ test('Ramp bounds from tariff p. 6 are enforced', () => {
   assert.doesNotThrow(() => G.computeAll(withFields({ ramp_schedule: [0.25, 0.5, 0.75, 1] }), {}));
 });
 
-test('MW and MVA stay distinct: power factor 0.9 raises the collateral requirement', () => {
-  const r = G.computeAll(withFields({ power_factor: 0.9 }), {});
-  money(r.s2Presets.nonqualifying.collateral.requirement, 166666666.67);
+test('Only unity power factor is implemented (kW/kVA basis at other power factors is not in the record)', () => {
+  assert.throws(() => G.computeAll(withFields({ power_factor: 0.9 }), {}), /unity power factor/);
+  const r = G.computeAll(freshData(), {});
+  assert.equal(G.toNum(r.params.kva), 100000, '100,000 kW = 100,000 kVA at unity');
+});
+
+test('Applicability: below 25 MW and ESA starts before 1 Jan 2027 are refused', () => {
+  assert.throws(() => G.computeAll(withFields({ contracted_demand_kw: 20000 }), {}), /below 25 MW/);
+  assert.throws(() => G.computeAll(withFields({ esa_start_date: '2026-06-01' }), {}), /before 1 Jan 2027/);
+  assert.throws(() => G.computeAll(withFields({ esa_start_date: '2027-13-01' }), {}), /valid month/);
+});
+
+test('A 20% reduction combined with a load ramp is refused', () => {
+  const r = G.computeAll(withFields({ ramp_schedule: [0.2, 0.4, 0.6, 0.8, 1] }), { reductionEnabled: true, noticeMonth: 1 });
+  assert.match(r.refusals.S1b, /not combined with a load ramp/);
+});
+
+test('Scenario months must be whole numbers in range', () => {
+  assert.match(G.computeAll(freshData(), { mx: 60.5 }).refusals.S2, /whole number/);
+  assert.match(G.computeAll(freshData(), { mx: 168 }).refusals.S2, /whole number from 1 to 167/);
+  assert.match(G.computeAll(freshData(), { mu: 0 }).refusals.S1, /whole number/);
+  assert.match(G.computeAll(freshData(), { reductionEnabled: true, noticeMonth: 2.5 }).refusals.S1b, /whole number/);
+});
+
+test('Ratchet uplift is reported by component', () => {
+  const r = DEFAULT();
+  const up = G.ratchetUplift(r.params, r.runs.S1);
+  money(up.generation, 865712.0);
+  money(up.transmission, 0);
+  // With an edited 70% transmission floor, the 75,000 kW ratchet also lifts transmission.
+  const r2 = G.computeAll(withFields({ 'min_pct.transmission': 0.7 }), {});
+  const up2 = G.ratchetUplift(r2.params, r2.runs.S1);
+  money(up2.transmission, (75000 - 70000) * 2.31 * 244 / 30);
+});
+
+test('GS-5 consent and continued-eligibility conditions are recorded from tariff p. 165', () => {
+  const d = freshData();
+  assert.equal(d.fields['gs5.reduction_consent'].page, '165');
+  assert.equal(d.fields['gs5.continued_eligibility'].page, '165');
 });
 
 // ------------------------------------------------------------ evidence and hashing

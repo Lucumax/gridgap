@@ -37,8 +37,8 @@ globalThis.GRIDGAP_DATA = {
       "type": "filed",
       "source": "tariff-261030057",
       "page": "1",
-      "section": "SCC acceptance letter",
-      "quote": "The revised terms and conditions, rate schedules and riders have been reviewed and are accepted for filing",
+      "section": "SCC acceptance letter, letterhead",
+      "quote": "Commonwealth of Virginia ... STATE CORPORATION COMMISSION",
       "note": "Commonwealth of Virginia, State Corporation Commission"
     },
     "utility": {
@@ -49,7 +49,7 @@ globalThis.GRIDGAP_DATA = {
       "page": "1-2",
       "section": "acceptance letter and cover letter",
       "quote": "Virginia Electric and Power Company",
-      "note": null
+      "note": "The d/b/a \"Dominion Energy Virginia\" is stated on the PUR-2026-00131 notice, p. 1."
     },
     "rate_schedule": {
       "value": "GS-5",
@@ -158,7 +158,7 @@ globalThis.GRIDGAP_DATA = {
       "source": "tariff-261030057",
       "page": "172",
       "section": "GS-5 X.A",
-      "quote": "A transmission voltage Customer is any Customer whose delivery voltage is 69 kV or above",
+      "quote": "A transmission voltage Customer is any Customer whose delivery voltage is 69 kV or above and is the voltage that is generally available in the area.",
       "note": "Only transmission voltage is implemented. Distribution demand is billed only below 69 kV (p. 169, IV.A), so it is excluded."
     },
     "contract_term_months": {
@@ -292,8 +292,8 @@ globalThis.GRIDGAP_DATA = {
       "type": "filed",
       "source": "tariff-261030057",
       "page": "168",
-      "section": "GS-5 III.A",
-      "quote": "For the period of June 1 through September 30, 10 a.m. to 10 p.m., Mondays through Fridays.",
+      "section": "GS-5 III.A.1 and III.A.2",
+      "quote": "For the period of June 1 through September 30, 10 a.m. to 10 p.m., Mondays through Fridays. ... For the period of October 1 through May 31, 7 a.m. to 10 p.m., Mondays through Fridays.",
       "note": "Recorded for context. Scenarios set measured on-peak demand directly."
     },
     "collateral_usd_per_mva": {
@@ -324,7 +324,7 @@ globalThis.GRIDGAP_DATA = {
       "page": "4",
       "section": "XXVII.D.1",
       "quote": "shall be exempt of 70% of the Collateral Requirement",
-      "note": "Applies with a BBB-/Baa3 rating, a Parental Guaranty, or Liquidity above 10 times the requirement."
+      "note": "Applies if the High Load Customer (i) maintains a credit rating of at least BBB- from S&P and Baa3 from Moody's (both), (ii) provides a Parental Guaranty from a guarantor meeting the rating or liquidity test (p. 5, XXVII.D.3.a), or (iii) maintains Liquidity greater than 10 times the Collateral Requirement."
     },
     "credit_preset": {
       "value": "nonqualifying",
@@ -376,8 +376,28 @@ globalThis.GRIDGAP_DATA = {
       "quote": "cannot result in the Customer's contract capacity after reduction being less than its maximum measured demand over the 36 month notice period",
       "note": "The engine refuses a reduction that violates this."
     },
+    "gs5.reduction_consent": {
+      "value": "reductions or assignments of contracted demand need the Company's express written consent, governed by XXVII",
+      "unit": null,
+      "type": "filed",
+      "source": "tariff-261030057",
+      "page": "165",
+      "section": "GS-5 I.C",
+      "quote": "The Customer shall not reduce or assign contracted demand without the express written consent of the Company. Such reduction or assignment shall be governed by the provisions of Section XXVII. of the Terms and Conditions.",
+      "note": "S1b assumes consent is given."
+    },
+    "gs5.continued_eligibility": {
+      "value": "GS-5 stays applicable unless load factor is below 75% in all of the most recent 24 billing months, or contracted demand falls below 25 MW",
+      "unit": null,
+      "type": "filed",
+      "source": "tariff-261030057",
+      "page": "165",
+      "section": "GS-5 I.D.1 and I.D.2",
+      "quote": "if the Customer's contracted demand has decreased to less than 25 MW, this schedule shall not remain applicable",
+      "note": "Not tested by this tool; every scenario assumes the customer stays on GS-5."
+    },
     "exit_fee_rule": {
-      "value": "nominal value of the remaining minimum charges for the terminated or reduced capacity, at rates in effect at termination",
+      "value": "nominal value of the remaining minimum charges for the terminated or reduced capacity, determined using applicable rates in effect at the time of the termination or reduction",
       "unit": null,
       "type": "filed",
       "source": "tariff-261030057",
@@ -387,24 +407,24 @@ globalThis.GRIDGAP_DATA = {
       "note": null
     },
     "min_contract_exit_fee_rule": {
-      "value": "for a Customer that exercised the 20% reduction: original-demand minimum charges less nominal demand charge payments",
+      "value": "for a Customer that exercised the one-time 20% reduction: a minimum contract exit fee, applying irrespective of the initial contract term, calculated as the difference between (i) nominal demand charge payments and (ii) original-demand minimum charges through the earlier of term end or termination, plus either remaining original-demand minimums from termination to term end (termination before term end) or post-term minimums at contract demand (termination after term end)",
       "unit": null,
       "type": "filed",
       "source": "tariff-261030057",
       "page": "8",
       "section": "XXVII.E.4, second paragraph",
       "quote": "a minimum contract exit fee shall apply irrespective of the initial contract term and shall be calculated as the difference between (i) the nominal demand charge payments by the Customer and (ii) the sum of the following",
-      "note": "The clause is filed; the arithmetic in the next field is an interpretation."
+      "note": "The clause is filed. The direction of the subtraction, the zero floor, what counts as a payment, and the timing are in the interpretation field."
     },
     "min_contract_exit_fee_arithmetic": {
-      "value": "max(0, sum over the term of original-demand minimum charges minus sum of demand charges billed under the two modelled components)",
+      "value": "projected as if service ends when the term expires: max(0, original-demand minimum charges over the term minus demand charges billed under the two modelled components, assumed paid)",
       "unit": null,
       "type": "interpretation",
       "source": "tariff-261030057",
       "page": "8",
       "section": "XXVII.E.4, second paragraph",
       "quote": null,
-      "note": "This tool reads 'payments' as all demand charges billed under the two modelled components. Another reading is possible."
+      "note": "This tool reads 'payments' as all demand charges billed under the two modelled components, assumed paid. Alternative readings: crediting only the minimum charges of the reduced capacity gives a larger fee; counting PJM capacity charges as payments gives a smaller one."
     },
     "exit_fee_ratemaking_treatment": {
       "value": "deferred to future biennial reviews",
