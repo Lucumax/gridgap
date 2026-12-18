@@ -48,3 +48,9 @@ a { color: #000; text-decoration: none; }
 .exhibit.dense .ex-in, .exhibit.dense .ex-limits, .exhibit.dense .ex-notes { font-size: 5.5pt; }
 .exhibit.dense .ex-cav, .exhibit.dense .ex-und, .exhibit.dense .ex-q { font-size: 6pt; }
 .exhibit.dense .ex-chart svg { max-height: 1.7in; }
+/* Longest exhibits (many edited inputs, very large figures). */
+.exhibit.dense2 { font-size: 6.1pt; }
+.exhibit.dense2 .ex-sc { font-size: 5.9pt; }
+.exhibit.dense2 .ex-in, .exhibit.dense2 .ex-limits, .exhibit.dense2 .ex-notes { font-size: 5.1pt; }
+.exhibit.dense2 .ex-chart svg { max-height: 1.45in; }
+.ex-stamp { white-space: normal; }

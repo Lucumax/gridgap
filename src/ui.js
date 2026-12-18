@@ -185,7 +185,7 @@
     return { data: d, settings: s };
   }
 
-  var OUTPUT_IDS = ['answers', 'tbl-scenarios', 'tbl-transmission', 'tbl-monthly', 'exhibit', 'facts', 'chart', 'tot', 'legend', 'tbl-provenance', 'open-list', 'residual', 'sel-month-sc'];
+  var OUTPUT_IDS = ['answers', 'tbl-scenarios', 'tbl-transmission', 'tbl-monthly', 'exhibit', 'facts', 'chart', 'tot', 'legend', 'tbl-provenance', 'open-list', 'residual', 'sel-month-sc', 'chart-note'];
   function clearOutputs() {
     OUTPUT_IDS.forEach(function (id) { $(id).innerHTML = ''; });
     $('answers').innerHTML = '<article class="card"><h3>No results</h3><p>Fix the input named in the red banner above. Nothing is shown while any input is invalid, so no stale number stays on screen.</p></article>';
@@ -661,8 +661,7 @@
     ];
     var editedKeys = Object.keys(fields).filter(function (k) { return fields[k].filed_value !== undefined; });
     if (editedKeys.length) {
-      notes.push('USER-EDITED INPUTS: ' + editedKeys.map(function (k) { return k + ' = ' + fields[k].value + ' replaces the filed ' + fields[k].filed_value + ' (' + ABBR[fields[k].filed_source] + ' p. ' + fields[k].filed_page + ')'; }).join('; ') +
-        '. Footnotes 1-3 describe the filed values; the numbers above use the edited ones.');
+      notes.push('USER-EDITED INPUTS (' + editedKeys.length + '): ' + editedKeys.join(', ') + '. The input tables show each edited value with its filed page; the evidence JSON keeps the filed value beside it. Footnotes 1-3 describe the filed values.');
     }
     var rows = r.scenarios.map(function (sc) {
       if (r.refusals[sc.id]) return '<tr><td>' + sc.id + ' ' + esc(sc.label) + '</td><td colspan="5">Refused: ' + esc(r.refusals[sc.id]) + '</td><td>UNDETERMINED</td><td></td></tr>';
@@ -678,7 +677,7 @@
       var f = fields[k];
       var val = fieldValue(f);
       if (val.length > 34) val = val.slice(0, 32) + '... (abridged)';
-      var cite = f.page && f.source !== 'user' ? ABBR[f.source] + ' p. ' + esc(f.page) : (f.filed_page ? 'edited; filed ' + ABBR[f.filed_source] + ' p. ' + esc(f.filed_page) : '');
+      var cite = f.page && f.source !== 'user' ? ABBR[f.source] + ' p. ' + esc(f.page) : (f.filed_page ? 'edited, ' + ABBR[f.filed_source] + ' p. ' + esc(f.filed_page) : '');
       return '<tr><td>' + esc(k) + '</td><td>' + esc(val) + '</td><td>' + f.type.replace('_', ' ') + '</td><td>' + cite + '</td></tr>';
     });
     var half = Math.ceil(inRows.length / 2);
@@ -691,12 +690,12 @@
     $('exhibit').innerHTML =
       '<div class="ex-title"><div><div class="ex-k">gridgap exhibit · GS-5 demand charges, floors and exit obligations</div><h1>' + esc(state.headlineText || '') + '</h1>' +
       '<div class="ex-meta">' + esc(fields.utility.value) + '. Schedule GS-5 and Terms and Conditions XXVII. Tariff Doc. Con. Cen. 261030057, accepted for filing 14 Oct 2026 (T p. 1), effective 1 Jan 2027. Final Order Doc. Con. Cen. 251140150, Case No. PUR-2025-00058.</div></div>' +
-      '<div class="ex-stamp">' + (state.edited && state.edited.length ? '<b>USER-EDITED INPUTS</b><br>' : '') + 'engine v' + G.ENGINE_VERSION + '<br>' + esc(state.generatedAt) + '<br>SHA-256 <span id="ex-hash-top">' + esc(state.hash ? state.hash.slice(0, 16) + '...' : 'computing') + '</span></div></div>' +
+      '<div class="ex-stamp">' + (state.edited && state.edited.length ? '<b>USER-EDITED INPUTS</b><br>' : '') + 'engine v' + G.ENGINE_VERSION + '<br>' + esc(state.generatedAt) + '<br>SHA-256 <span id="ex-hash-top">' + (state.hash && /^[0-9a-f]{64}$/.test(state.hash) ? state.hash.slice(0, 32) + '<br>' + state.hash.slice(32) : 'computing') + '</span></div></div>' +
       '<p class="ex-q"><b>Question.</b> Under the accepted GS-5 rates, what does the contract bill at full load, at reduced load, and on early exit, as a benchmark for the transmission-revenue credit Dominion proposes in PUR-2026-00131 (pending; N pp. 2, 8), and what does the record leave open?</p>' +
       '<p class="ex-deal"><b>Deal.</b> ' + esc(dealLine(r)) + ' <b>' + esc(activeRun(r)) + '</b></p>' +
       '<p class="ex-front"><b>Transmission floor</b><sup>1</sup>: ' + $$(f.floorT_30d) + ' per 30 days; ' + $$(f.floorT_365d) + ' per 365 days' + (p.ramp.length ? ' (both at full contracted demand, after the ramp)' : '') + '; <b>' + $$(f.floorT_term) + '</b> over the term (' + r.runs.S0.totals.days + ' days). Full-load transmission over the term: ' + $$(f.fullT_term) + '.' +
       (nq ? ' Remaining transmission floor after month ' + s.mx + ': ' + $$(nq.transmission.remainingFloorAfterExit) + '.' : '') + '</p>' +
-      (state.hero && state.hero.paid ? '<div class="ex-chart"><div class="ex-ct">Demand charges owed over the 14-year contract, cumulative: ' + esc(leaveLabel(s)) + '</div>' + globalThis.GridGapChart.svg(chartModel(state.hero, 'leave'), { W: 980 + 200 * extra, H: dense ? 244 : 236, narrow: false, fs: dense ? 14 : 13 }) + '</div>' : '') +
+      (state.hero && state.hero.paid ? '<div class="ex-chart"><div class="ex-ct">Demand charges owed over the 14-year contract, cumulative: ' + esc(leaveLabel(s)) + '</div>' + globalThis.GridGapChart.svg(chartModel(state.hero, 'leave'), { W: 980 + 200 * extra, H: dense ? 244 : 236, narrow: false, fs: dense ? 14 : 13 }) + (function () { var d = globalThis.GridGapChart.dropped(); return d.length ? '<div class="ex-ct">Not labelled on the chart for lack of room: ' + esc(d.join('; ')) + '.</div>' : ''; })() + '</div>' : '') +
       '<table class="ex-sc"><thead><tr><th>Scenario</th><th>Billed<sup>1</sup></th><th>1. Revenue difference vs full load<sup>1</sup></th><th>2. Contractual exit obligation<sup>2</sup></th><th>3. Available collateral<sup>3</sup></th><th>4. Unsecured exit obligation<sup>2,3</sup></th><th>5. Residual cost and allocation<sup>4</sup></th><th>Transmission floor<sup>1</sup></th></tr></thead><tbody>' + rows + '</tbody></table>' +
       (r.s2Presets ? (function () { var other = s.preset === 'qualifying' ? r.s2Presets.nonqualifying : r.s2Presets.qualifying; return '<p class="ex-cav"><b>S2 under the other credit preset</b> (' + other.collateral.preset + (other.collateral.preset === 'qualifying' ? ', 70% exemption' : ', no exemption') + '): collateral held ' + G.fmtUSD(other.collateral.value) + '; unsecured exit obligation ' + G.fmtUSD(other.unsecured.value) + ', assuming collateral is collectible.</p>'; })() : '') +
       (r.summaries.S1b ? '<p class="ex-cav"><b>Interpretation.</b> ' + esc(r.summaries.S1b.exit.caveat) + '</p>' : '') +
@@ -705,6 +704,9 @@
       '<div class="ex-limits"><b>Limits.</b> ' + limitsFor().map(esc).join(' ') + '</div>' +
       '<ol class="ex-notes">' + notes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol>' +
       '<div class="ex-foot">Inputs SHA-256: <span id="ex-hash">' + esc(state.hash || 'computing') + '</span>. Abridged values are given in full in the evidence JSON, whose inputs_sha256 is this hash. Page numbers are PDF pages. T = tariff 261030057; O = order 251140150. Prototype; not legal or financial advice.</div>';
+    var exLen = $('exhibit').textContent.length;
+    $('exhibit').classList.add('dense');
+    if (exLen > 8300) $('exhibit').classList.add('dense2');
   }
 
   /** Hash the inputs of the current snapshot; resolves to the hex digest. */
@@ -715,7 +717,7 @@
       if (stamp !== state.generatedAt) return;
       state.hash = h;
       var el = $('ex-hash'); if (el) el.textContent = h;
-      var el2 = $('ex-hash-top'); if (el2) el2.textContent = /^[0-9a-f]{64}$/.test(h) ? h.slice(0, 16) + '...' : h;
+      var el2 = $('ex-hash-top'); if (el2) { if (/^[0-9a-f]{64}$/.test(h)) el2.innerHTML = h.slice(0, 32) + '<br>' + h.slice(32); else el2.textContent = h; }
       renderFoot();
     };
     state.hashPromise = G.sha256(G.canonicalJSON(inputs)).then(function (h) { setHash(h); return h; }, function (e) {

@@ -135,3 +135,16 @@ Verdict: **FAIL**. Closed: 20 (zero rates), 24 (exemption conditions), 25 (gloss
 | 30b | Minor | Ramped lower-use total omitted its basis. | Fixed: "of month-1 contracted demand" when a ramp is set. |
 
 Checks after the fixes: 37 tests pass; browser stress 84 of 84 clean.
+
+## 10. Codex review gate, round 9 (17 Dec 2026, evening)
+
+Verdict: **FAIL**. Closed: 23b (invalid runs), 27b (chart-heading glossary), 31 (tooltip overflow), 30b (ramped basis). Open:
+
+| ID | Sev. | Finding (summary) | Resolution |
+|---|---|---|---|
+| 21c | Blocker | At 10,000 MW with both rates at 1,000 and the reduction, the digest went to page 2. | Fixed: very large figures count as extra content in the compact layout, and the digest is also printed in the title stamp, so it is always on page 1. Playwright print-to-PDF of seven cases, including that one and a qualifying-preset variant with six-decimal inputs: one page each, digest on page 1. |
+| 22c | Major | The chart subtitle flagged a collateral-only edit. | Fixed: it follows the demand inputs only. |
+| 26c | Major | A dropped annotation had no visible trace; "End of year 1" overlapped "$150M" at 768 px. | Fixed: anything the chart cannot label is listed in a caption under it; the end-of-service label shifts clear of the axis labels and the right edge. |
+| 29c | Minor | Proposal timing ambiguous. | Fixed: "after Dominion's compliance filing under the Commission's final order in this case". |
+
+Checks after the fixes: 37 tests pass; browser stress 84 of 84 clean; edge-case chart and tooltip checks clean.
