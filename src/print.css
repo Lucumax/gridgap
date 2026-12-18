@@ -40,3 +40,11 @@ a { color: #000; text-decoration: none; }
 .ex-chart svg { width: 100%; height: auto; display: block; max-height: 2in; }
 .ex-sc td:first-child { width: 26%; }
 .ex-in td:nth-child(2) small, .ex-in td { line-height: 1.2; }
+/* Compact exhibit for edited inputs or the reduction path (extra rows and notes). */
+.exhibit.dense { font-size: 6.5pt; line-height: 1.22; }
+.exhibit.dense h1 { font-size: 9.5pt; }
+.exhibit.dense .ex-sc { font-size: 6.3pt; }
+.exhibit.dense .ex-sc td, .exhibit.dense .ex-sc th { padding: 1pt 2.5pt; }
+.exhibit.dense .ex-in, .exhibit.dense .ex-limits, .exhibit.dense .ex-notes { font-size: 5.5pt; }
+.exhibit.dense .ex-cav, .exhibit.dense .ex-und, .exhibit.dense .ex-q { font-size: 6pt; }
+.exhibit.dense .ex-chart svg { max-height: 1.7in; }

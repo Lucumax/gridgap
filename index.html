@@ -64,7 +64,7 @@ h1 b { font-weight: 700; }
 h1 a, .tot a, .fact a.num { color: inherit; text-decoration: none; border-bottom: 1px solid transparent; }
 h1 a:hover, .tot a:hover, .fact a.num:hover, h1 a:focus-visible, .tot a:focus-visible, .fact a.num:focus-visible { border-bottom-color: var(--scen); }
 .u { text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1.5px; text-decoration-color: var(--edge); cursor: help; position: relative; }
-.u:hover::after, .u:focus::after { content: attr(data-def); position: absolute; left: 0; top: 100%; z-index: 20; width: min(340px, 80vw); margin-top: 6px; padding: 8px 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; font: 400 14px/1.4 var(--sans); box-shadow: 0 4px 14px rgba(0,0,0,.18); white-space: normal; }
+.u:hover::after, .u:focus::after { content: attr(data-def); position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 20; width: min(560px, calc(100vw - 32px)); padding: 8px 10px; background: var(--surface); color: var(--ink); border: 1px solid var(--edge); border-radius: 6px; font: 400 14px/1.4 var(--sans); box-shadow: 0 4px 14px rgba(0,0,0,.18); white-space: normal; }
 .hero { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 0 34px; padding: 0 40px 24px; }
 .left { display: flex; flex-direction: column; min-width: 0; }
 .tabs { display: inline-flex; align-self: flex-start; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; max-width: 100%; }
@@ -231,7 +231,7 @@ footer.foot code { font-family: var(--mono); word-break: break-all; }
       </div>
       <p class="tot" id="tot" aria-live="polite"></p>
       <p class="so" id="so">This tool covers what the contract bills, not what the connection costs, so on its own it cannot test a “pays its own way” claim.</p>
-      <h2 class="ct" id="chart-title"><span class="u" title="Monthly charges per kW of billing demand for transmission service and on-peak generation, under Schedule GS-5.">Demand charges</span> owed over the 14-year contract, cumulative</h2>
+      <h2 class="ct" id="chart-title"><span class="u" tabindex="0" role="note" aria-label="Demand charges: monthly charges per kW of billing demand for transmission service and on-peak generation, under Schedule GS-5 (tariff pp. 167-168)." data-def="Monthly charges per kW of billing demand for transmission service and on-peak generation, under Schedule GS-5 (tariff pp. 167-168).">Demand charges</span> owed over the 14-year contract, cumulative</h2>
       <p class="sub" id="chart-sub">Transmission and on-peak generation demand charges only, rates held constant at 2027 levels. Totals computed by gridgap from the filed tariff.</p>
       <div class="chart" id="chart" role="tabpanel" tabindex="0"></div>
       <div class="leg" id="legend" aria-hidden="true"></div>

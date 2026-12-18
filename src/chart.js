@@ -155,32 +155,43 @@
       parts.push('<line x1="' + X(lv.mx).toFixed(1) + '" x2="' + bx2.toFixed(1) + '" y1="' + Y(lv.floorAtMx).toFixed(1) + '" y2="' + Y(lv.floorAtMx).toFixed(1) + '" class="c-dotguide"/>');
       var br = function (x, y1, y2, d) { return '<path d="M' + (x + 7 * d).toFixed(1) + ',' + Y(y1).toFixed(1) + ' H' + x.toFixed(1) + ' V' + Y(y2).toFixed(1) + ' H' + (x + 7 * d).toFixed(1) + '" class="c-bracket"/>'; };
       parts.push(br(bx, lv.paid, lv.total, 1) + br(bx2, lv.floorAtMx, lv.floorEnd, -1));
-      // exit-fee label: left of its bracket, or right of the drop line when there is no room
-      var leftRoom = bx - L;
-      var exA = leftRoom > (narrow ? 60 : 130) ? { x: bx - 8, a: 'end' } : { x: X(lv.mx) + 10, a: 'start' };
+      // Annotations are placed in priority order; each is skipped if its box would overlap one already
+      // placed, the axis zone, or the right-hand label column. Nothing is drawn on top of anything else.
+      var boxes = [[0, T + ph + 2, W, H]];
+      var boxOf = function (x, y, anchor, text) {
+        var w = String(text).length * fs * 0.56;
+        var x0 = anchor === 'end' ? x - w : x;
+        return [x0 - 2, y - fs, x0 + w + 2, y + 4];
+      };
+      var hits = function (b) { return b[0] < L - 4 || b[2] > X(term) + 8 || boxes.some(function (o) { return b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]; }); };
+      var putGroup = function (items) {
+        var bs = items.map(function (it) { return boxOf(it.x, it.y, it.a, it.t); });
+        if (bs.some(hits)) return false;
+        bs.forEach(function (b) { boxes.push(b); });
+        items.forEach(function (it) { parts.push('<text x="' + it.x.toFixed(1) + '" y="' + it.y.toFixed(1) + '" class="c-lab ' + it.c + '" text-anchor="' + it.a + '">' + esc(it.t) + '</text>'); });
+        return true;
+      };
+      // 1. exit fee: above the horizontal, left of its bracket, else right of the drop line
       var exY = Y(lv.total) - 8;
-      parts.push('<text x="' + exA.x.toFixed(1) + '" y="' + (exY - lh).toFixed(1) + '" class="c-lab c-brk-t" text-anchor="' + exA.a + '">Exit fee</text>' +
-        '<text x="' + exA.x.toFixed(1) + '" y="' + exY.toFixed(1) + '" class="c-lab c-brk-t c-b" text-anchor="' + exA.a + '">' + money(lv.exitFee) + '</text>');
-      var fText = narrow ? money(lv.floorAtMx) : model.names.floorAtMx + ' ' + money(lv.floorAtMx);
-      var fW = fText.length * fs * 0.56;
-      var fRight = X(lv.mx) + 8 + fW < X(term) - 6;
-      var fY = Y(lv.floorAtMx) + lh + 4;
-      if (fY > T + ph - 6) fY = Y(lv.floorAtMx) - 10;
-      parts.push('<text x="' + (fRight ? X(lv.mx) + 8 : X(lv.mx) - 8).toFixed(1) + '" y="' + fY.toFixed(1) + '" class="c-lab c-floor-t" text-anchor="' + (fRight ? 'start' : 'end') + '">' + esc(fText) + '</text>');
-      // billed while served: under the bracket top, beside the drop line; full note when it fits, the amount alone otherwise
-      var room2 = Y(lv.paid) - 4 - (Y(lv.total) + 6);
+      var exA = { x: bx - 8, a: 'end' };
+      var exItems = function (o) { return [{ x: o.x, y: exY - lh, a: o.a, t: 'Exit fee', c: 'c-brk-t' }, { x: o.x, y: exY, a: o.a, t: money(lv.exitFee), c: 'c-brk-t c-b' }]; };
+      if (!putGroup(exItems(exA))) { exA = { x: X(lv.mx) + 10, a: 'start' }; putGroup(exItems(exA)); }
+      // 2. billed while served: full note when it fits, the amount alone otherwise
       var tiny = narrow && W < 330;
-      var pl = room2 >= 3 * lh && !narrow ? [money(lv.paid)].concat(lv.paidNote) : room2 >= lh && !tiny ? [money(lv.paid) + (narrow ? '' : ' billed')] : [];
       var plX = exA.a === 'end' ? bx - 8 : X(lv.mx) + 10;
-      pl.forEach(function (line, i) {
-        parts.push('<text x="' + plX.toFixed(1) + '" y="' + (Y(lv.paid) - 4 - (pl.length - 1 - i) * lh).toFixed(1) + '" class="c-lab c-scen-t' + (i === 0 ? ' c-b' : '') + '" text-anchor="' + exA.a + '">' + esc(line) + '</text>');
-      });
+      var plY = Y(lv.paid) - 4;
+      var paidLines = function (ls) { return ls.map(function (t, i) { return { x: plX, y: plY - (ls.length - 1 - i) * lh, a: exA.a, t: t, c: 'c-scen-t' + (i === 0 ? ' c-b' : '') }; }); };
+      if (narrow || !putGroup(paidLines([money(lv.paid)].concat(lv.paidNote)))) {
+        if (!tiny) putGroup(paidLines([money(lv.paid) + (narrow ? '' : ' billed')]));
+      }
+      // 3. floor at the exit month: below right of the dot, else below left, else above
+      var fText = narrow ? money(lv.floorAtMx) : model.names.floorAtMx + ' ' + money(lv.floorAtMx);
+      [[X(lv.mx) + 8, Y(lv.floorAtMx) + lh + 4, 'start'], [X(lv.mx) - 8, Y(lv.floorAtMx) + lh + 4, 'end'], [X(lv.mx) + 8, Y(lv.floorAtMx) - 10, 'start'], [X(lv.mx) - 8, Y(lv.floorAtMx) - 10, 'end']]
+        .some(function (c) { return putGroup([{ x: c[0], y: c[1], a: c[2], t: fText, c: 'c-floor-t' }]); });
+      // 4. floor still to accrue
       var midB = (lv.floorAtMx + lv.floorEnd) / 2;
-      if (narrow && tiny) {
-        // nothing beside the bracket at this width
-      } else if (narrow) {
-        parts.push('<text x="' + (bx2 - 10).toFixed(1) + '" y="' + (Y(midB) - 2).toFixed(1) + '" class="c-lab c-brk-t c-b" text-anchor="end">' + money(lv.floorEnd - lv.floorAtMx) + '</text>' +
-          (lv.equal ? '<text x="' + (bx2 - 10).toFixed(1) + '" y="' + (Y(midB) - 2 + lh).toFixed(1) + '" class="c-lab c-brk-t" text-anchor="end">= exit fee</text>' : ''));
+      if (narrow) {
+        if (!tiny) putGroup([{ x: bx2 - 10, y: Y(midB) - 2, a: 'end', t: money(lv.floorEnd - lv.floorAtMx), c: 'c-brk-t c-b' }].concat(lv.equal ? [{ x: bx2 - 10, y: Y(midB) - 2 + lh, a: 'end', t: '= exit fee', c: 'c-brk-t' }] : []));
       } else {
         addLabel(Y(midB), model.names.bracket.concat([money(lv.floorEnd - lv.floorAtMx)], lv.equal ? ['= the exit fee'] : []), 'c-brk-t', null);
       }

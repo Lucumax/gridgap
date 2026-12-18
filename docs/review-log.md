@@ -96,3 +96,25 @@ Verdict: **FAIL** (1 new major). Codex confirmed 09, 18 and 15 closed in a DOM h
 Verdict: **PASS**. Finding 19 closed (reproduced in a DOM harness); 37 tests passed; no new blockers or majors.
 
 Gate status: every blocker and major from rounds 1-5 is fixed and confirmed closed by Codex. One minor is recorded and not changed (round 3, item 11: the form's bounds are stricter than the engine's for some direct calls). The six Codex reports are kept outside this repository, next to the build prompt, in `repo organization/audit-2026-12-17/overnight/gridgap-codex-reviews/`.
+
+## 8. Front-end rebuild and Codex review gate, round 7 (17 Dec 2026, evening)
+
+Walter failed the first page on design, density and usefulness. The page was rebuilt to a concept that scored 9/9/9/9 with a Sonnet critic (concept loop rounds 1-8), then the built page went through three more critic rounds: 8/7/9/8/8/7, then 9/9/9/9/9/8, then 9 on all six (makes sense, intuitive, valuable, light, dark, phone). The engine, data and tests did not change.
+
+Codex round 7 reviewed the rebuilt front end. Verdict: **FAIL**. Its node recomputation matched every golden value, the bracket equality is an exact comparison, the 5,000 MW case scales to billions, dark chart text passes contrast, and print is light.
+
+| ID | Sev. | Finding (summary) | Resolution |
+|---|---|---|---|
+| 20 | Blocker | Both demand rates set to 0 divided by zero outside the error handler, leaving the previous headline on screen. | Fixed: the floor share is undefined when full load is $0 and the headline says so; the chart axis never has zero height; any display failure now clears every output and invalidates the hash. Browser check: zero rates render with no error and no stale figure. |
+| 21 | Blocker | The exhibit headline copied both the desktop and phone sentences, pushing the hash onto page 2. | Fixed: the exhibit uses one canonical headline string. Print-to-PDF: one page in light and dark, with the hash. |
+| 22 | Major | Edited inputs: headline, chart subtitle and chart labels did not say so; an 84.5% minimum showed as 85%. | Fixed: headline chip and chart subtitle change with edited inputs; the minimum uses the same precision everywhere. |
+| 23 | Major | An invalid input left the deal line, provenance table and other run text on screen. | Fixed: every run-derived output is cleared and the pending hash callback is invalidated. |
+| 24 | Major | Collateral details overstated who qualifies for the 70% exemption. | Fixed: all three routes stated as in the data note (both ratings; guaranty from the ultimate parent or a qualifying affiliate, in a form the Company approves; liquidity as the Company determines, with quarterly statements, above 10 times); "if collectible" kept in the qualifying sentence. |
+| 25 | Major | Floor and exit definitions read more broadly than the tariff and the model. | Fixed: the floor is scoped to the two modelled charges, the month's contracted demand, day proration and staying on GS-5; the exit fee to the terminated capacity at rates in effect at termination; "per 30 days at full contracted demand". |
+| 26 | Major | Floor-at-exit label collided with axis ticks and right-hand labels for exits at months 1, 150 and 167. | Fixed: the label flips left or above when there is no room. Browser checks at 1440 and 390 px. |
+| 27 | Major | Keyboard: tab panel unnamed and not focusable; focus rings clipped; "Show it" dropped focus; glossary hover-only; chart text alternative thin. | Fixed: panel named by its tab and focusable; inset focus ring on tabs; "Show it" focuses the leaving tab; glossary terms are focusable with the definition shown on focus, tap and hover and in the accessible name; the chart alternative adds the ratchet, the floor at exit and the bracket comparison. |
+| 28 | Major | Ctrl+P could print an exhibit without its hash. | Fixed: without a validated hash, native print shows only a note to use the Print exhibit button. |
+| 29 | Minor | The proposal paragraph could imply any customer qualifies. | Fixed: it states the notice describes a prospective proposal for qualifying direct-connect facilities of 100 MW or more, with exceptions, and gives no project-specific credit amount. |
+| 30 | Minor | Phone chart said "Half load" at other percentages; ratchet dates dropped the start year across a year boundary. | Fixed both. |
+
+Checks after the fixes: 37 tests pass; browser stress run of 21 input cases x 2 paths x 2 widths, 84 of 84 with no errors, NaN or overflow; exhibit one page.
