@@ -118,3 +118,20 @@ Codex round 7 reviewed the rebuilt front end. Verdict: **FAIL**. Its node recomp
 | 30 | Minor | Phone chart said "Half load" at other percentages; ratchet dates dropped the start year across a year boundary. | Fixed both. |
 
 Checks after the fixes: 37 tests pass; browser stress run of 21 input cases x 2 paths x 2 widths, 84 of 84 with no errors, NaN or overflow; exhibit one page.
+
+## 9. Codex review gate, round 8 (17 Dec 2026, evening)
+
+Verdict: **FAIL**. Closed: 20 (zero rates), 24 (exemption conditions), 25 (glossary scope), 28 (native print). Partly closed or open, and one new major:
+
+| ID | Sev. | Finding (summary) | Resolution |
+|---|---|---|---|
+| 21b | Blocker | With edited inputs or the reduction path, the exhibit's extra rows and notes pushed the hash to page 2. | Fixed: a compact exhibit layout for those cases (wider, shorter chart; smaller table and note type). Playwright print-to-PDF of five cases (default; edited rate and minimum; reduction; both; ramp with qualifying preset and July start): one page each. |
+| 22b | Major | Path totals and the proposal benchmark had no edited mark; a collateral-only edit marked the headline. | Fixed: marks follow each figure's inputs (headline and totals: demand inputs; benchmark: transmission rate and minimum); the floor glossary names 85% and 60% as filed values. |
+| 23b | Major | After an invalid input, tab labels and chart copy kept the previous case. | Fixed: tabs, chart subtitle and limits reset; the footer says no hash while inputs are invalid. Browser check at 390 and 1440 px. |
+| 26b | Major | Exit annotations still overlapped for months 1 and 167 and a ramp with exit at month 12. | Fixed: annotations are placed in priority order with a box check against each other, the axis and the right-hand label column; a label that cannot be placed is left out, never drawn on top. Browser screenshots of all three cases. |
+| 27b | Major | The chart heading's glossary term was still hover-only. | Fixed: same focus, tap and accessible-name treatment as the other terms. |
+| 31 | Major (new) | Glossary tooltips widened the page on focus. | Fixed: the definition is pinned to the bottom of the viewport. Focusing every term at 390 and 1440 px leaves the page width unchanged. |
+| 29b | Minor | Proposal timing. | Fixed: construction letters executed after Dominion's compliance filing. |
+| 30b | Minor | Ramped lower-use total omitted its basis. | Fixed: "of month-1 contracted demand" when a ramp is set. |
+
+Checks after the fixes: 37 tests pass; browser stress 84 of 84 clean.

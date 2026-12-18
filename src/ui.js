@@ -480,7 +480,7 @@
       b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1;
     });
     $('chart').setAttribute('aria-labelledby', 'tab-' + v);
-    var edited = (state.edited || []).length > 0;
+    var edited = (state.edited || []).some(function (f) { return DEMAND.indexOf(f) >= 0; });
     $('chart-sub').textContent = 'Transmission and on-peak generation demand charges only, rates held constant' + (edited ? ' at the values entered. Totals computed by gridgap with edited inputs, not the filed values.' : ' at 2027 levels. Totals computed by gridgap from the filed tariff.');
     var tot;
     if (v === 'full') {
@@ -514,7 +514,11 @@
     // fill the space left above the fold, within a readable range
     var top = el.getBoundingClientRect().top + (window.scrollY || 0);
     var H = narrow ? 380 : Math.round(Math.max(330, Math.min(600, W * 0.64, window.innerHeight - top - 12)));
+    var note = $('chart-note');
+    if (note) note.textContent = '';
     el.innerHTML = globalThis.GridGapChart.svg(chartModel(state.hero, ui.view), { W: W, H: H, narrow: narrow });
+    var dr = globalThis.GridGapChart.dropped();
+    if (note && dr.length) note.textContent = 'Not labelled on the chart for lack of room: ' + dr.join('; ') + '.';
   }
 
   function renderFacts(h) {
@@ -542,7 +546,7 @@
       out.push('<div class="fact"><div class="big">Not computed</div><p>' + esc(r.refusals.S2 || 'The early-exit path is refused for these inputs.') + '</p></div>');
     }
     out.push('<div class="fact"><div class="big">Not settled</div><p>Who pays any remaining connection cost is not settled in the record. Dominion’s pending proposal would calculate a credit using an ' + gl('85% minimum transmission revenue', 'min85') +
-      ' over 14 years. For this customer, the GS-5 transmission floor over the term is ' + link(fmtM(r.front.floorT_term), 'floorT') + '. The notice describes a prospective proposal for qualifying direct-connect facilities of 100 MW or more, for construction letters executed after Dominion’s compliance filing, with exceptions, and gives no project-specific credit amount.</p>' +
+      ' over 14 years. For this customer, the GS-5 transmission floor over the term is ' + link(fmtM(r.front.floorT_term), 'floorT') + '. The notice describes a prospective proposal for qualifying direct-connect facilities of 100 MW or more, for construction letters executed after Dominion’s compliance filing under the Commission’s final order in this case, with exceptions, and gives no project-specific credit amount.</p>' +
       det('word', 'Show wording', 'Notice p. 2: “' + esc(FILED.fields['ciac.credit_basis'].quote) + '.”') +
       '<div class="src">' + srcLink('Proposal: Case PUR-2026-00131, p. 2', 'ciac') + '<span class="chip">not settled in the record</span>' + ((state.edited || []).some(function (f) { return f === F_RT || f === F_MT; }) ? '<span class="chip warn">transmission floor computed with edited inputs</span>' : '') + '</div></div>');
     $('facts').innerHTML = out.join('');
@@ -682,12 +686,12 @@
     var f = r.front;
     var nq = r.s2Presets ? r.s2Presets.nonqualifying : null;
     // edited inputs and the reduction path add rows and notes: a compact layout keeps the exhibit on one page
-    var extra = ((state.edited || []).length > 0 ? 1 : 0) + (r.summaries.S1b ? 1 : 0), dense = extra > 0;
+    var extra = ((state.edited || []).length > 0 ? 1 : 0) + (r.summaries.S1b ? 1 : 0) + (G.toNum(r.summaries.S0.billed) >= 1e9 ? 1 : 0), dense = extra > 0;
     $('exhibit').className = 'exhibit' + (dense ? ' dense' : '');
     $('exhibit').innerHTML =
       '<div class="ex-title"><div><div class="ex-k">gridgap exhibit · GS-5 demand charges, floors and exit obligations</div><h1>' + esc(state.headlineText || '') + '</h1>' +
       '<div class="ex-meta">' + esc(fields.utility.value) + '. Schedule GS-5 and Terms and Conditions XXVII. Tariff Doc. Con. Cen. 261030057, accepted for filing 14 Oct 2026 (T p. 1), effective 1 Jan 2027. Final Order Doc. Con. Cen. 251140150, Case No. PUR-2025-00058.</div></div>' +
-      '<div class="ex-stamp">' + (state.edited && state.edited.length ? '<b>USER-EDITED INPUTS</b><br>' : '') + 'engine v' + G.ENGINE_VERSION + '<br>' + esc(state.generatedAt) + '</div></div>' +
+      '<div class="ex-stamp">' + (state.edited && state.edited.length ? '<b>USER-EDITED INPUTS</b><br>' : '') + 'engine v' + G.ENGINE_VERSION + '<br>' + esc(state.generatedAt) + '<br>SHA-256 <span id="ex-hash-top">' + esc(state.hash ? state.hash.slice(0, 16) + '...' : 'computing') + '</span></div></div>' +
       '<p class="ex-q"><b>Question.</b> Under the accepted GS-5 rates, what does the contract bill at full load, at reduced load, and on early exit, as a benchmark for the transmission-revenue credit Dominion proposes in PUR-2026-00131 (pending; N pp. 2, 8), and what does the record leave open?</p>' +
       '<p class="ex-deal"><b>Deal.</b> ' + esc(dealLine(r)) + ' <b>' + esc(activeRun(r)) + '</b></p>' +
       '<p class="ex-front"><b>Transmission floor</b><sup>1</sup>: ' + $$(f.floorT_30d) + ' per 30 days; ' + $$(f.floorT_365d) + ' per 365 days' + (p.ramp.length ? ' (both at full contracted demand, after the ramp)' : '') + '; <b>' + $$(f.floorT_term) + '</b> over the term (' + r.runs.S0.totals.days + ' days). Full-load transmission over the term: ' + $$(f.fullT_term) + '.' +
@@ -711,6 +715,7 @@
       if (stamp !== state.generatedAt) return;
       state.hash = h;
       var el = $('ex-hash'); if (el) el.textContent = h;
+      var el2 = $('ex-hash-top'); if (el2) el2.textContent = /^[0-9a-f]{64}$/.test(h) ? h.slice(0, 16) + '...' : h;
       renderFoot();
     };
     state.hashPromise = G.sha256(G.canonicalJSON(inputs)).then(function (h) { setHash(h); return h; }, function (e) {

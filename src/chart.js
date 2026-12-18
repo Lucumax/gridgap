@@ -78,7 +78,9 @@
    *   half: { total, diff, ratchet: { m1, m2, text } | null } }
    * o: { W, H, narrow, fs }
    */
+  var dropped = [];
   function svg(model, o) {
+    dropped = [];
     var narrow = !!o.narrow, fs = o.fs || (narrow ? 12 : 15);
     var lh = Math.round(fs * 1.25);
     var W = o.W, H = o.H;
@@ -148,7 +150,11 @@
     }
     if (view === 'leave' && lv && scen) {
       parts.push('<line x1="' + X(lv.mx).toFixed(1) + '" x2="' + X(lv.mx).toFixed(1) + '" y1="' + T + '" y2="' + (T + ph) + '" class="c-guide"/>' +
-        '<text x="' + X(lv.mx).toFixed(1) + '" y="' + (T - 10) + '" class="c-tick" text-anchor="middle">' + esc(lv.endLabel) + '</text>');
+        (function () {
+          var w = lv.endLabel.length * fs * 0.56, x = X(lv.mx), a = 'middle';
+          if (x - w / 2 < L + 2) { a = 'start'; x = Math.max(L + 2, x + 4); } else if (x + w / 2 > W - 2) { a = 'end'; x = x - 4; }
+          return '<text x="' + x.toFixed(1) + '" y="' + (T - 10) + '" class="c-tick" text-anchor="' + a + '">' + esc(lv.endLabel) + '</text>';
+        })());
       parts.push('<path d="' + path(scen) + ' L' + X(lv.mx).toFixed(1) + ',' + Y(lv.total).toFixed(1) + ' L' + X(term).toFixed(1) + ',' + Y(lv.total).toFixed(1) + '" class="c-scen"/>');
       parts.push('<circle cx="' + X(lv.mx).toFixed(1) + '" cy="' + Y(lv.floorAtMx).toFixed(1) + '" r="5" class="c-dot"/><circle cx="' + X(term).toFixed(1) + '" cy="' + Y(lv.floorEnd).toFixed(1) + '" r="5" class="c-dot"/>');
       var bx = X(lv.mx) - 14, bx2 = X(term) + 14;
@@ -182,16 +188,16 @@
       var plY = Y(lv.paid) - 4;
       var paidLines = function (ls) { return ls.map(function (t, i) { return { x: plX, y: plY - (ls.length - 1 - i) * lh, a: exA.a, t: t, c: 'c-scen-t' + (i === 0 ? ' c-b' : '') }; }); };
       if (narrow || !putGroup(paidLines([money(lv.paid)].concat(lv.paidNote)))) {
-        if (!tiny) putGroup(paidLines([money(lv.paid) + (narrow ? '' : ' billed')]));
+        if (tiny || !putGroup(paidLines([money(lv.paid) + (narrow ? '' : ' billed')]))) dropped.push('billed before leaving ' + money(lv.paid));
       }
       // 3. floor at the exit month: below right of the dot, else below left, else above
       var fText = narrow ? money(lv.floorAtMx) : model.names.floorAtMx + ' ' + money(lv.floorAtMx);
       [[X(lv.mx) + 8, Y(lv.floorAtMx) + lh + 4, 'start'], [X(lv.mx) - 8, Y(lv.floorAtMx) + lh + 4, 'end'], [X(lv.mx) + 8, Y(lv.floorAtMx) - 10, 'start'], [X(lv.mx) - 8, Y(lv.floorAtMx) - 10, 'end']]
-        .some(function (c) { return putGroup([{ x: c[0], y: c[1], a: c[2], t: fText, c: 'c-floor-t' }]); });
+        .some(function (c) { return putGroup([{ x: c[0], y: c[1], a: c[2], t: fText, c: 'c-floor-t' }]); }) || dropped.push('contract floor at the exit month ' + money(lv.floorAtMx));
       // 4. floor still to accrue
       var midB = (lv.floorAtMx + lv.floorEnd) / 2;
       if (narrow) {
-        if (!tiny) putGroup([{ x: bx2 - 10, y: Y(midB) - 2, a: 'end', t: money(lv.floorEnd - lv.floorAtMx), c: 'c-brk-t c-b' }].concat(lv.equal ? [{ x: bx2 - 10, y: Y(midB) - 2 + lh, a: 'end', t: '= exit fee', c: 'c-brk-t' }] : []));
+        if (tiny || !putGroup([{ x: bx2 - 10, y: Y(midB) - 2, a: 'end', t: money(lv.floorEnd - lv.floorAtMx), c: 'c-brk-t c-b' }].concat(lv.equal ? [{ x: bx2 - 10, y: Y(midB) - 2 + lh, a: 'end', t: '= exit fee', c: 'c-brk-t' }] : []))) dropped.push('floor still to accrue ' + money(lv.floorEnd - lv.floorAtMx) + (lv.equal ? ', equal to the exit fee' : ''));
       } else {
         addLabel(Y(midB), model.names.bracket.concat([money(lv.floorEnd - lv.floorAtMx)], lv.equal ? ['= the exit fee'] : []), 'c-brk-t', null);
       }
@@ -223,5 +229,5 @@
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(model.summary || 'Cumulative demand charges over the contract term') + '" style="font-size:' + fs + 'px">' + parts.join('') + '</svg>';
   }
 
-  return { svg: svg, money: money, niceScale: niceScale };
+  return { svg: svg, money: money, niceScale: niceScale, dropped: function () { return dropped.slice(); } };
 });
