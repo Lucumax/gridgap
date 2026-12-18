@@ -2,6 +2,29 @@
 
 Built Thu 17 Dec 2026 in one Claude Code session from `mozilla-poc-spec-v2-2026-12-17.md`, section 12. Local and private: `git init` only, no remote, no push, no deploy, nothing published.
 
+## Evening rebuild of the page (17 Dec, 18:20 onward)
+
+Walter reviewed the first page and failed it on design, density and usefulness, and because the Hackathon OS design process had not been followed. The process was then run: concept images, a Haiku research swarm on tariff and civic data visualisation (synthesised into a design standard), and a Sonnet critic loop on concepts that reached 9/9/9/9 (makes sense, intuitive, valuable, visual) in round 8. The page was then rebuilt to that concept. **The engine, the data and the 37 tests did not change; no figure changed.**
+
+What changed:
+- **First screen:** one headline sentence with the floor ($622,110 per 30 days, 66% of the $940,600 full-load amount) and the open question; three path tabs (full load; half load from month 13; full load for 5 years, then leaves); a totals sentence per path; a cumulative chart of demand charges over the 14 years; three key figures (the 66% floor, the $68.18M exit fee with collateral, and "Not settled" for the PUR-2026-00131 proposal), each with a source link and a "computed from filed tariff" chip.
+- **Chart (`src/chart.js`, new):** a pure function from engine figures to SVG. Lines for full load, contract floor, transmission floor and the chosen path; on the leaving path, two equal brackets show that the exit fee equals the floor still to accrue (drawn only when the two are exactly equal); on the half-load path, the summer ratchet is marked. Labels avoid each other; the phone layout is drawn separately, not scaled down. The print exhibit uses the same function.
+- **Dark mode:** follows the system, or the Theme button (System, Light, Dark), remembered in the browser when storage is available. Print is always light.
+- **Provenance:** superscript page tags replaced by source links and chips; page tags in tables collapse to ranges (T 167-171).
+- **Order below the fold:** The numbers (exact to the cent), Change the case, What the record leaves open, month by month, limits, formulas, every input with its page.
+- **Exhibit:** still one US-letter page (checked by headless print-to-PDF), now with the headline and the chart.
+- **README:** first screen rewritten (one-line description, screenshot, default figures, record and hash, how to use, UNDETERMINED line).
+
+Checks run on the rebuild:
+- `node --test`: 37 pass, 0 fail.
+- Hackathon OS `shots.mjs`: 7 widths (1920 to 320) x light and dark x three paths, 56 shots, 0 failures, no horizontal overflow, no console errors (re-run after each critic round).
+- Edge cases driven in a real browser (Playwright, Edge): 21 input cases x two paths x two widths (84 runs), including service ending after month 1, 12, 150 and 167, 0% and 100% load, 25 MW and 5,000 MW, a ramp, a July start, edited rates and minimums, zero rates, the qualifying preset, 30-day fixture periods, the 20% reduction, and two invalid inputs. No errors, no NaN, no overflow; invalid inputs are refused with a message and every run-derived output is cleared.
+- Print: Playwright print-to-PDF of nine cases (default, edited, reduction, both, extreme values, all five filed values edited, ramp cases): one US-letter page each, full SHA-256 on page 1.
+- WCAG contrast (`check_contrast.py`): 36 token pairs, light and dark, pass (text 4.5:1, graphics 3:1).
+- Sonnet critic on the built page (makes sense, intuitive, valuable, light, dark, phone): 8/7/9/8/8/7, then 9/9/9/9/9/8, then 9 on all six.
+- Codex, rounds 7 to 10 on the rebuilt front end (`codex exec --sandbox read-only`): FAIL each round, on narrower findings each time (round 7: 2 blockers, 7 majors, 2 minors; round 10: 1 blocker, 2 majors). Every finding was fixed; its recomputation matched every golden number in every round. Round 11, the confirmation run on commit 2c3ad90, was stopped by Claude Code for low system memory, so **the front end has no Codex PASS yet**. Details: `docs/review-log.md` sections 8 to 11.
+- The RAM guard blocked Codex and the screenshots once (free RAM 0.56 to 1.45 GB). Walter said not to wait because of the deadline, so the later runs went ahead with the override.
+
 ## What was built
 
 | Deliverable | State |
@@ -94,7 +117,7 @@ Every blocker and major is fixed and confirmed closed by Codex. One minor is rec
 - Most UI behaviour (edits, banners, print/download timing, tooltips) was checked in an in-memory DOM harness and by headless Chrome rendering and print-to-PDF, not by clicking in a visible browser.
 - No CIAC arithmetic, by design. Residual cost is always UNDETERMINED text.
 - Ramp is editable and bounded by the filed rules, but no golden number covers it.
-- Headless Chrome cannot go below a 512 px viewport, so phone width was checked at 512 px (no horizontal overflow), not at 390 px.
+- Phone widths (390 and 320 px) were checked with Playwright screenshots, not on a physical phone.
 - Scope refusals by design: contracted demand under 25 MW, ESA start before 1 Jan 2027, power factor other than 1, a 20% reduction combined with a ramp, and a reduction below 25 MW.
 
 ## Three things only Walter can do before anything is public
@@ -107,10 +130,11 @@ Also worth a look before the LOI: the front-page question was reworded after Cod
 
 ## 3-minute walkthrough script
 
-About three minutes. Open `index.html` by double-clicking it (Chrome).
+About three minutes. Open `index.html` by double-clicking it (Chrome or Edge).
 
-1. **The question (0:00-0:30).** Read the quote block aloud: the live PUR-2026-00131 proposal, comments due 12 Jan 2027. Say: "The tool does not calculate the CIAC. It prices the GS-5 transmission floor the proposal points to, from the accepted tariff, and lists what the record leaves open."
-2. **The four answers (0:30-1:15).** Card 1: $33,471,130.00 over 14 years. Hover a number to see its pages; click one to open the tariff PDF at that page (for example the $196,350.00 opens p. 168, the $2.310 rate). Card 2: half load from month 13; the transmission floor binds, and the summer ratchet keeps $865,712.00 of generation charges in 2028. Card 3: exit after month 60, exit obligation $68,183,256.00, collateral $96.4M or $28.9M, unsecured $0.00 or $39.25M. Card 4: residual cost UNDETERMINED, always text.
-3. **Edit three inputs (1:15-2:00).** (a) Change "Service ends after month" from 60 to 36: every output recomputes; collateral drops after three releases. (b) Tick "Add S1b" and set the notice month to 1: the row is refused, citing tariff p. 7, XXVII.E.3.c, because measured demand in months 1-12 is 100 MW. Set it back to 13: the reduction is allowed and the minimum contract exit fee appears, labelled interpretation. (c) Change the transmission rate from 2.310 to 2.5: the amber USER-EDITED INPUTS banner appears, and the provenance table marks the field "edited; filed T p. 168". Click "Reset to the filed record".
-4. **Print and download (2:00-2:30).** Click "Print exhibit": one US-letter page with the five outputs, page-cited inputs, limits and the inputs SHA-256. Cancel. Click "Download evidence JSON": the file name starts with the same hash.
-5. **Tests (2:30-3:00).** In a terminal in the `gridgap` folder: `node --test`. 37 pass, including F1-F11 and G1-G6 to the cent and the wording scan.
+1. **The headline (0:00-0:30).** Read it aloud: a 100 MW customer's demand charges are at least $622,110 per 30 days, 66% of the $940,600 full-load amount; who pays any remaining cost of the grid connection is not settled in the record. Point at the chip "Comments due 12 Jan 2027 · PUR-2026-00131".
+2. **The chart (0:30-1:15).** The leaving path is open. Read the sentence above the chart: full load for 5 years, then leaves, $125.43M ($57.25M billed, then a $68.18M exit fee). Show the two brackets: the exit fee equals the floor still to accrue after year 5, $68.18M. Click "Half load": $110.79M, only $4.7M above the floor line, and the summer ratchet keeps $865,712 more billed in 2028. Click "Full load": $160.34M.
+3. **The key figures (1:15-1:45).** 66%: the floor and what it adds up to. $68.18M: collateral covers the whole fee without the exemption; with the 70% exemption, $39.25M of the fee is unsecured (open Details). Not settled: the proposal's wording, quoted (Show wording). Click any figure: the tariff PDF opens at that page.
+4. **Change the case (1:45-2:20).** Scroll to "Change the case". Set "Service ends after month" to 36: the chart, sentence and figures recompute. Change the transmission rate to 2.5: the Edited inputs banner appears and the key figures say "computed with edited inputs". Click "Back to the filed case".
+5. **Theme, print, evidence (2:20-2:45).** Press "Theme" to show dark mode. Click "Print exhibit": one page with the chart, the five outputs, page-cited inputs and the SHA-256. Cancel. "Download evidence": the file name starts with the same hash.
+6. **Tests (2:45-3:00).** In a terminal in the `gridgap` folder: `node --test`. 37 pass, including the golden numbers to the cent and the wording scan.

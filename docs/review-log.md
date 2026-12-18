@@ -148,3 +148,13 @@ Verdict: **FAIL**. Closed: 23b (invalid runs), 27b (chart-heading glossary), 31 
 | 29c | Minor | Proposal timing ambiguous. | Fixed: "after Dominion's compliance filing under the Commission's final order in this case". |
 
 Checks after the fixes: 37 tests pass; browser stress 84 of 84 clean; edge-case chart and tooltip checks clean.
+
+## 11. Codex review gate, round 10 (17 Dec 2026, evening)
+
+Verdict: **FAIL**. Closed: 22c (subtitle), the 768 px overlap in 26c, 29c (timing). Open:
+
+| ID | Sev. | Finding (summary) | Resolution |
+|---|---|---|---|
+| 21d | Blocker | With five edited inputs at extreme values and the reduction, the exhibit ran to two pages; page 1 carried only a hash prefix. | Fixed: the edit note now names the edited fields only (values and filed pages are in the input tables and the evidence file); the compact print type applies to every exhibit, with a tighter level for very long ones; the full digest is printed in the title stamp. Playwright print-to-PDF of nine cases, including that one: one page each, full digest on page 1. |
+| 26d | Major | The printed chart did not list a label it had left out. | Fixed: the exhibit prints the same "Not labelled on the chart" caption as the screen. |
+| 32 | Major (new) | The chart caption survived an invalid input. | Fixed: cleared with the other outputs. |
