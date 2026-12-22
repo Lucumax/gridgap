@@ -14,7 +14,7 @@ Record: Schedule GS-5, effective 1 Jan 2027 (tariff Doc. Con. Cen. 261030057) ·
 
 Code MIT, data CC BY 4.0. **Residual connection cost, and who pays it: UNDETERMINED in the record as of 17 Dec 2026.**
 
-Version 0.1.0. Private prototype. First case: Dominion Energy Virginia, Schedule GS-5 and Terms and Conditions XXVII, as accepted for filing on 14 Oct 2026 and effective 1 Jan 2027. A dark-theme view is in `docs/screenshot-1440-dark.png`.
+Version 0.1.0, a working prototype. First case: Dominion Energy Virginia, Schedule GS-5 and Terms and Conditions XXVII, as accepted for filing on 14 Oct 2026 and effective 1 Jan 2027. A dark-theme view is in `docs/screenshot-1440-dark.png`.
 
 ## The question, in 60 words
 
@@ -197,7 +197,7 @@ Unverified: any signed ESA or construction letter; collateral collectibility in 
 
 ## AI disclosure
 
-AI coding agents implemented this prototype under my direction; the published calculations are being independently checked.
+AI coding agents implemented this prototype under my direction; a second AI model from a different company recalculated several of the published figures (see `docs/review-log.md`). A full check by hand is still pending.
 
 ## Licences
 
